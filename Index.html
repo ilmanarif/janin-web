@@ -146,23 +146,28 @@
                 <div class="flex flex-col sm:flex-row items-center gap-5 sm:gap-6">
                     <!-- Viewport 3D Janin 360° -->
                     <div class="flex flex-col items-center shrink-0">
-                        <div class="relative w-44 h-44 sm:w-48 sm:h-48 flex items-center justify-center">
+                        <div class="relative w-52 h-52 sm:w-56 sm:h-56 flex items-center justify-center">
                             <div class="absolute inset-0 rounded-full bg-rose-200/40 animate-ring pointer-events-none"></div>
                             <div id="fetus-3d-wrapper" class="relative w-full h-full rounded-full bg-gradient-to-b from-[#fff2ef] via-[#fde3de] to-[#f8d5ce] border-4 border-white shadow-inner overflow-hidden flex items-center justify-center">
-                                <canvas id="fetus-3d-canvas" class="w-full h-full block" aria-label="Visualisasi 3D janin 360 derajat"></canvas>
+                                <canvas id="fetus-3d-canvas" class="hidden w-full h-full" aria-label="Visualisasi ilustratif 3D janin 360 derajat"></canvas>
+                                <div id="fetus-3d-fallback" role="status" class="absolute inset-0 flex flex-col items-center justify-center px-4 text-center text-rose-900">
+                                    <span class="text-5xl" aria-hidden="true">🤰</span>
+                                    <span class="mt-2 text-xs font-bold">Visual 3D tidak tersedia</span>
+                                    <span class="mt-1 text-[10px] text-slate-600">Periksa koneksi atau coba browser lain.</span>
+                                </div>
                                 <!-- Badge petunjuk 360° -->
                                 <span id="badge-3d-top" class="absolute top-2.5 left-1/2 -translate-x-1/2 pointer-events-none px-2 py-0.5 rounded-full bg-white/85 backdrop-blur-xs text-[10px] font-bold text-teal-800 border border-teal-100 shadow-2xs whitespace-nowrap">
                                     3D • 360°
                                 </span>
                                 <!-- Badge fase usia & skala perkembangan di bagian bawah lingkaran -->
                                 <span id="badge-3d-stage" class="absolute bottom-2.5 left-1/2 -translate-x-1/2 pointer-events-none px-2.5 py-0.5 rounded-full bg-slate-900/65 backdrop-blur-xs text-[10px] font-semibold text-white shadow-2xs whitespace-nowrap">
-                                    16m 1h • Skala 68%
+                                    16m 1h • Fase awal
                                 </span>
                             </div>
                         </div>
 
                         <!-- Switch Sumber Data 3D: Hari Ini vs Kontrol Dipilih -->
-                        <div class="inline-flex p-0.5 bg-white/85 rounded-full border border-slate-200/80 shadow-2xs mt-2">
+                        <div id="fetus-3d-source-controls" class="inline-flex p-0.5 bg-white/85 rounded-full border border-slate-200/80 shadow-2xs mt-2">
                             <button type="button" id="btn-3d-source-today" onclick="set3DSource('today')" class="px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-teal-700 text-white transition-colors cursor-pointer">
                                 Hari Ini
                             </button>
@@ -172,7 +177,7 @@
                         </div>
 
                         <!-- Kontrol Cepat 3D -->
-                        <div class="flex items-center gap-1.5 mt-1.5">
+                        <div id="fetus-3d-camera-controls" class="flex items-center gap-1.5 mt-1.5">
                             <button type="button" id="btn-toggle-rotate" onclick="toggleAutoRotate()" class="px-2.5 py-1 rounded-full bg-white/90 hover:bg-white text-[11px] font-semibold text-teal-800 border border-teal-100 shadow-2xs transition-colors cursor-pointer">
                                 ⏸ Jeda Putar
                             </button>
@@ -180,7 +185,8 @@
                                 ↺ Reset
                             </button>
                         </div>
-                        <span class="text-[10px] text-slate-500 mt-1 text-center">Geser 360° • Zoom • Skala mengikuti usia</span>
+                        <span id="fetus-3d-help" class="text-[10px] text-slate-500 mt-1 text-center">Geser 360° • Zoom • Skala mengikuti usia</span>
+                        <span class="text-[10px] leading-tight text-slate-500 mt-1 text-center">Proporsi ilustratif berubah mengikuti usia; bukan hasil USG atau alat diagnosis.</span>
                     </div>
 
                     <!-- Info Usia Kehamilan Real-time -->
@@ -634,15 +640,33 @@
         // =========================================================================
         // 0. VISUALISASI 3D JANIN INTERAKTIF 360° TERHUBUNG PERKEMBANGAN JANIN
         // =========================================================================
-        let scene3D, camera3D, renderer3D, controls3D, fetusGroup3D, headGroup3D, heartMesh3D, fillLight3D, rimLight3D;
+        let scene3D, camera3D, renderer3D, controls3D, fetusGroup3D, headGroup3D, torsoGroup3D, armsGroup3D, legsGroup3D, heartMesh3D, fillLight3D, rimLight3D;
         let autoRotate3D = true;
         let source3DMode = 'today'; // 'today' | 'control'
         let targetFetusScale = 0.72;
         let currentFetusScale = 0.72;
         let targetHeadScale = 1.08;
         let currentHeadScale = 1.08;
+        let targetTorsoScale = 1;
+        let currentTorsoScale = 1;
+        let targetLimbScale = 1;
+        let currentLimbScale = 1;
         let currentHeartBpm3D = 142;
         let currentFloatAmp3D = 0.045;
+        let animationFrame3D = null;
+
+        function showFetus3DFallback() {
+            const canvas = document.getElementById('fetus-3d-canvas');
+            const fallback = document.getElementById('fetus-3d-fallback');
+            if (canvas) canvas.classList.add('hidden');
+            if (fallback) fallback.classList.remove('hidden');
+
+            ['badge-3d-top', 'badge-3d-stage', 'fetus-3d-source-controls', 'fetus-3d-camera-controls', 'fetus-3d-help']
+                .forEach(id => {
+                    const element = document.getElementById(id);
+                    if (element) element.classList.add('hidden');
+                });
+        }
 
         function computeGrowthScaleFromWeeks(weeks, days = 0, efwGrams = null) {
             const totalWeeks = Math.max(8, Math.min(41, Number(weeks || 16) + Number(days || 0) / 7));
@@ -657,17 +681,26 @@
                 baseScale = baseScale * 0.65 + weightScale * 0.35;
             }
 
-            // Proporsi kepala janin: lebih besar relatif terhadap tubuh di awal kehamilan, makin proporsional mendekati lahir
-            const headRatio = 1.12 - progress * 0.16;
+            // Morfologi ilustratif ikut berubah bertahap: kepala relatif lebih besar di awal,
+            // lalu torso memanjang dan anggota gerak bertambah proporsional.
+            const headRatio = 1.20 - progress * 0.38;
+            const torsoRatio = 0.90 + progress * 0.23;
+            const limbRatio = 0.78 + progress * 0.36;
 
-            // Ruang gerak di rahim: lebih bebas di trimester 2, makin tenang mendekati HPL
+            // Gerak mengambang dibuat lebih tenang mendekati HPL.
             const floatAmp = 0.052 - progress * 0.028;
+            const stageLabel = totalWeeks < 20 ? 'Fase awal'
+                : totalWeeks < 28 ? 'Fase tengah'
+                : totalWeeks < 35 ? 'Fase lanjut'
+                : 'Mendekati HPL';
 
             return {
                 scale: Number(baseScale.toFixed(3)),
                 headScale: Number(headRatio.toFixed(3)),
+                torsoScale: Number(torsoRatio.toFixed(3)),
+                limbScale: Number(limbRatio.toFixed(3)),
                 floatAmp: Number(floatAmp.toFixed(4)),
-                displayPercent: Math.round(52 + progress * 48)
+                stageLabel
             };
         }
 
@@ -706,6 +739,8 @@
             const metrics = computeGrowthScaleFromWeeks(weeks, days, efw);
             targetFetusScale = metrics.scale;
             targetHeadScale = metrics.headScale;
+            targetTorsoScale = metrics.torsoScale;
+            targetLimbScale = metrics.limbScale;
             currentFloatAmp3D = metrics.floatAmp;
             currentHeartBpm3D = Math.max(90, Math.min(200, bpm || 142));
 
@@ -713,7 +748,7 @@
             const stageBadge = document.getElementById('badge-3d-stage');
             if (stageBadge) {
                 const weightHint = (source3DMode === 'control' && efw) ? ` • ${Math.round(efw)}g` : '';
-                stageBadge.textContent = `${weeks}m ${days}h${weightHint} • ${metrics.displayPercent}%`;
+                stageBadge.textContent = `${weeks}m ${days}h${weightHint} • ${metrics.stageLabel}`;
             }
 
             const topBadge = document.getElementById('badge-3d-top');
@@ -741,7 +776,11 @@
         function initFetus3D() {
             const canvas = document.getElementById('fetus-3d-canvas');
             const wrapper = document.getElementById('fetus-3d-wrapper');
-            if (!canvas || !wrapper || typeof THREE === 'undefined') return;
+            if (!canvas || !wrapper) return;
+            if (typeof THREE === 'undefined' || typeof THREE.WebGLRenderer !== 'function') {
+                showFetus3DFallback();
+                return;
+            }
 
             const width = wrapper.clientWidth || 184;
             const height = wrapper.clientHeight || 184;
@@ -751,11 +790,21 @@
             camera3D = new THREE.PerspectiveCamera(36, width / height, 0.1, 100);
             camera3D.position.set(0, 0.25, 4.35);
 
-            renderer3D = new THREE.WebGLRenderer({
-                canvas: canvas,
-                alpha: true,
-                antialias: true
-            });
+            try {
+                renderer3D = new THREE.WebGLRenderer({
+                    canvas: canvas,
+                    alpha: true,
+                    antialias: true
+                });
+            } catch (err) {
+                console.warn('WebGL tidak tersedia; menampilkan visual pengganti.', err);
+                showFetus3DFallback();
+                return;
+            }
+
+            canvas.classList.remove('hidden');
+            const fallback = document.getElementById('fetus-3d-fallback');
+            if (fallback) fallback.classList.add('hidden');
             renderer3D.setSize(width, height);
             renderer3D.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
             renderer3D.outputEncoding = THREE.sRGBEncoding;
@@ -779,6 +828,12 @@
             // Grup Utama Janin 3D
             fetusGroup3D = new THREE.Group();
             scene3D.add(fetusGroup3D);
+
+            // Grup terpisah memungkinkan proporsi torso dan anggota gerak berubah halus menurut usia.
+            torsoGroup3D = new THREE.Group();
+            armsGroup3D = new THREE.Group();
+            legsGroup3D = new THREE.Group();
+            fetusGroup3D.add(torsoGroup3D, armsGroup3D, legsGroup3D);
 
             // Material Kulit Janin Hangat & Halus
             const skinMat = new THREE.MeshStandardMaterial({
@@ -804,33 +859,33 @@
             headGroup3D.position.set(0.05, 0.56, 0.08);
             headGroup3D.rotation.set(0.18, 0.12, -0.15);
 
-            const headGeo = new THREE.SphereGeometry(0.54, 36, 36);
-            headGeo.scale(0.96, 1.06, 1.02);
+            const headGeo = new THREE.SphereGeometry(0.46, 40, 40);
+            headGeo.scale(0.98, 1.08, 1.02);
             const headMesh = new THREE.Mesh(headGeo, skinMat);
             headGroup3D.add(headMesh);
 
             // Hidung mungil
-            const noseGeo = new THREE.SphereGeometry(0.075, 18, 18);
+            const noseGeo = new THREE.SphereGeometry(0.065, 20, 20);
             const noseMesh = new THREE.Mesh(noseGeo, skinMat);
-            noseMesh.position.set(0, -0.04, 0.53);
+            noseMesh.position.set(0, -0.04, 0.45);
             headGroup3D.add(noseMesh);
 
-            // Telinga kiri & kanan
-            const earGeo = new THREE.SphereGeometry(0.11, 18, 18);
-            earGeo.scale(0.45, 1.15, 0.85);
+            // Telinga kiri & kanan, dibuat menyatu halus dengan kepala
+            const earGeo = new THREE.SphereGeometry(0.085, 20, 20);
+            earGeo.scale(0.5, 1.15, 0.85);
             const earLeft = new THREE.Mesh(earGeo, skinMat);
-            earLeft.position.set(-0.50, -0.02, -0.04);
+            earLeft.position.set(-0.43, -0.02, -0.015);
             const earRight = new THREE.Mesh(earGeo, skinMat);
-            earRight.position.set(0.50, -0.02, -0.04);
+            earRight.position.set(0.43, -0.02, -0.015);
             headGroup3D.add(earLeft, earRight);
 
             // Pipi merona
             const cheekGeo = new THREE.SphereGeometry(0.095, 16, 16);
             cheekGeo.scale(1.1, 0.8, 0.4);
             const cheekL = new THREE.Mesh(cheekGeo, cheekMat);
-            cheekL.position.set(-0.24, -0.10, 0.46);
+            cheekL.position.set(-0.20, -0.10, 0.39);
             const cheekR = new THREE.Mesh(cheekGeo, cheekMat);
-            cheekR.position.set(0.24, -0.10, 0.46);
+            cheekR.position.set(0.20, -0.10, 0.39);
             headGroup3D.add(cheekL, cheekR);
 
             // Mata terpejam damai (lengkung 3D)
@@ -842,7 +897,7 @@
                 );
                 const tube = new THREE.TubeGeometry(curve, 16, 0.015, 8, false);
                 const mesh = new THREE.Mesh(tube, eyeLineMat);
-                mesh.position.set(xOffset, 0.04, 0.51);
+                mesh.position.set(xOffset * 0.86, 0.04, 0.43);
                 mesh.rotation.y = xOffset * 0.45;
                 return mesh;
             }
@@ -858,7 +913,7 @@
                 new THREE.TubeGeometry(smileCurve, 16, 0.013, 8, false),
                 eyeLineMat
             );
-            smileMesh.position.set(0, -0.19, 0.49);
+            smileMesh.position.set(0, -0.19, 0.43);
             headGroup3D.add(smileMesh);
 
             fetusGroup3D.add(headGroup3D);
@@ -870,15 +925,15 @@
                 new THREE.Vector3(-0.08, -0.56, -0.04),
                 new THREE.Vector3(0.14, -0.74, 0.18)
             ]);
-            const torsoGeo = new THREE.TubeGeometry(spineCurve, 32, 0.34, 24, false);
+            const torsoGeo = new THREE.TubeGeometry(spineCurve, 36, 0.29, 28, false);
             const torsoMesh = new THREE.Mesh(torsoGeo, skinMat);
-            fetusGroup3D.add(torsoMesh);
+            torsoGroup3D.add(torsoMesh);
 
-            const upperTorsoCap = new THREE.Mesh(new THREE.SphereGeometry(0.34, 24, 24), skinMat);
+            const upperTorsoCap = new THREE.Mesh(new THREE.SphereGeometry(0.29, 28, 28), skinMat);
             upperTorsoCap.position.set(0.02, 0.14, 0.02);
-            const lowerTorsoCap = new THREE.Mesh(new THREE.SphereGeometry(0.33, 24, 24), skinMat);
+            const lowerTorsoCap = new THREE.Mesh(new THREE.SphereGeometry(0.28, 28, 28), skinMat);
             lowerTorsoCap.position.set(0.14, -0.74, 0.18);
-            fetusGroup3D.add(upperTorsoCap, lowerTorsoCap);
+            torsoGroup3D.add(upperTorsoCap, lowerTorsoCap);
 
             // 3. Tangan Kiri & Kanan Meringkuk di Dada
             function createArm(side) {
@@ -887,15 +942,15 @@
                     new THREE.Vector3(side * 0.36, -0.16, 0.24),
                     new THREE.Vector3(side * 0.14, -0.06, 0.42)
                 ]);
-                const armGeo = new THREE.TubeGeometry(armCurve, 24, 0.095, 16, false);
+                const armGeo = new THREE.TubeGeometry(armCurve, 28, 0.078, 18, false);
                 const armMesh = new THREE.Mesh(armGeo, skinMat);
-                const handMesh = new THREE.Mesh(new THREE.SphereGeometry(0.105, 16, 16), skinMat);
+                const handMesh = new THREE.Mesh(new THREE.SphereGeometry(0.088, 20, 20), skinMat);
                 handMesh.position.set(side * 0.14, -0.06, 0.42);
                 const group = new THREE.Group();
                 group.add(armMesh, handMesh);
                 return group;
             }
-            fetusGroup3D.add(createArm(-1), createArm(1));
+            armsGroup3D.add(createArm(-1), createArm(1));
 
             // 4. Kaki Kiri & Kanan Menekuk Lembut
             function createLeg(side) {
@@ -904,9 +959,9 @@
                     new THREE.Vector3(side * 0.32, -0.52, 0.44),
                     new THREE.Vector3(side * 0.12, -0.82, 0.52)
                 ]);
-                const legGeo = new THREE.TubeGeometry(legCurve, 24, 0.115, 16, false);
+                const legGeo = new THREE.TubeGeometry(legCurve, 28, 0.095, 18, false);
                 const legMesh = new THREE.Mesh(legGeo, skinMat);
-                const footGeo = new THREE.SphereGeometry(0.12, 16, 16);
+                const footGeo = new THREE.SphereGeometry(0.105, 20, 20);
                 footGeo.scale(0.85, 0.85, 1.35);
                 const footMesh = new THREE.Mesh(footGeo, skinMat);
                 footMesh.position.set(side * 0.12, -0.84, 0.55);
@@ -914,7 +969,7 @@
                 group.add(legMesh, footMesh);
                 return group;
             }
-            fetusGroup3D.add(createLeg(-1), createLeg(1));
+            legsGroup3D.add(createLeg(-1), createLeg(1));
 
             // 5. Tali Pusar Spiral Halus
             const cordPoints = [];
@@ -1020,16 +1075,23 @@
             updateFetus3DState();
             currentFetusScale = targetFetusScale;
             currentHeadScale = targetHeadScale;
+            currentTorsoScale = targetTorsoScale;
+            currentLimbScale = targetLimbScale;
 
-            // Loop Animasi dengan Transisi Skala Halus & Detak Sesuai BPM
-            const clock = new THREE.Clock();
+            // Loop animasi berhenti saat tab tersembunyi agar tidak memboroskan daya.
+            const clock = new THREE.Clock(false);
             function animate3D() {
-                requestAnimationFrame(animate3D);
+                animationFrame3D = null;
+                if (document.hidden || !renderer3D) return;
+
+                animationFrame3D = requestAnimationFrame(animate3D);
                 const t = clock.getElapsedTime();
 
                 // Transisi halus skala perkembangan janin
                 currentFetusScale += (targetFetusScale - currentFetusScale) * 0.08;
                 currentHeadScale += (targetHeadScale - currentHeadScale) * 0.08;
+                currentTorsoScale += (targetTorsoScale - currentTorsoScale) * 0.08;
+                currentLimbScale += (targetLimbScale - currentLimbScale) * 0.08;
 
                 if (fetusGroup3D) {
                     fetusGroup3D.scale.set(currentFetusScale, currentFetusScale, currentFetusScale);
@@ -1039,11 +1101,20 @@
                 if (headGroup3D) {
                     headGroup3D.scale.set(currentHeadScale, currentHeadScale, currentHeadScale);
                 }
+                if (torsoGroup3D) {
+                    torsoGroup3D.scale.set(1, currentTorsoScale, 1);
+                }
+                if (armsGroup3D) {
+                    armsGroup3D.scale.setScalar(currentLimbScale);
+                }
+                if (legsGroup3D) {
+                    legsGroup3D.scale.setScalar(currentLimbScale);
+                }
 
-                // Animasi detak jantung 3D mengikuti HR (bpm)
+                // Satu denyut visual per siklus BPM (60 detik / jumlah denyut per menit).
                 if (heartMesh3D) {
-                    const freq = (currentHeartBpm3D / 60) * Math.PI;
-                    const beat = 1 + Math.pow(Math.max(0, Math.sin(t * freq)), 6) * 0.24;
+                    const phase = (t * currentHeartBpm3D * Math.PI * 2) / 60;
+                    const beat = 1 + Math.pow(Math.max(0, Math.sin(phase)), 6) * 0.24;
                     heartMesh3D.scale.set(beat, beat, beat);
                 }
 
@@ -1055,7 +1126,25 @@
 
                 renderer3D.render(scene3D, camera3D);
             }
-            animate3D();
+
+            function startAnimation3D() {
+                if (document.hidden || animationFrame3D !== null) return;
+                if (!clock.running) clock.start();
+                animationFrame3D = requestAnimationFrame(animate3D);
+            }
+
+            document.addEventListener('visibilitychange', () => {
+                if (document.hidden) {
+                    if (animationFrame3D !== null) {
+                        cancelAnimationFrame(animationFrame3D);
+                        animationFrame3D = null;
+                    }
+                    clock.stop();
+                } else {
+                    startAnimation3D();
+                }
+            });
+            startAnimation3D();
 
             // Responsif saat ukuran layar berubah
             window.addEventListener('resize', () => {
