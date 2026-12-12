@@ -1,0 +1,2163 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+    <!-- Open Graph: preview saat link dibagikan ke WhatsApp, Facebook, dll. -->
+    <meta name="description" content="Pantau perjalanan perkembangan janin Gisa, usia kehamilan, hasil USG, dan riwayat pemeriksaan.">
+    <meta property="og:type" content="website">
+    <meta property="og:locale" content="id_ID">
+    <meta property="og:site_name" content="Biodata &amp; Perkembangan Janin — Gisa">
+    <meta property="og:title" content="Biodata &amp; Perkembangan Janin — Gisa">
+    <meta property="og:description" content="Pantau usia kehamilan, hasil USG, dan riwayat perkembangan janin Gisa dari waktu ke waktu.">
+    <meta property="og:url" content="https://perkembangan-janin.netlify.app/">
+    <meta property="og:image" content="https://perkembangan-janin.netlify.app/og-image.jpg">
+    <meta property="og:image:secure_url" content="https://perkembangan-janin.netlify.app/og-image.jpg">
+    <meta property="og:image:type" content="image/jpeg">
+    <meta property="og:image:width" content="1200">
+    <meta property="og:image:height" content="630">
+    <meta name="twitter:card" content="summary_large_image">
+    <meta name="twitter:title" content="Biodata &amp; Perkembangan Janin — Gisa">
+    <meta name="twitter:description" content="Pantau usia kehamilan, hasil USG, dan riwayat perkembangan janin Gisa dari waktu ke waktu.">
+    <meta name="twitter:image" content="https://perkembangan-janin.netlify.app/og-image.jpg">
+    <title>Biodata & Perkembangan Janin — Gisa (3D 360° Dinamis)</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Google Fonts: Plus Jakarta Sans & Inter -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap" rel="stylesheet">
+    <!-- Three.js & OrbitControls untuk Visualisasi 3D 360° -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+
+    <style>
+        body {
+            font-family: 'Inter', sans-serif;
+            background: linear-gradient(155deg, #fdfbf7 0%, #f2f7f4 50%, #fdf4f3 100%);
+            color: #334155;
+            min-height: 100vh;
+        }
+
+        h1, h2, h3, .font-display {
+            font-family: 'Plus Jakarta Sans', sans-serif;
+        }
+
+        /* Animasi detak jantung lembut untuk ikon kartu */
+        @keyframes heartbeat {
+            0%, 100% { transform: scale(1); }
+            14% { transform: scale(1.12); }
+            28% { transform: scale(1); }
+            42% { transform: scale(1.06); }
+            70% { transform: scale(1); }
+        }
+
+        /* Gelombang hangat lembut di sekitar viewport 3D */
+        @keyframes pulseRing {
+            0% { transform: scale(0.96); opacity: 0.55; }
+            70% { transform: scale(1.08); opacity: 0; }
+            100% { transform: scale(1.08); opacity: 0; }
+        }
+
+        .animate-heartbeat {
+            animation: heartbeat 1.7s ease-in-out infinite;
+            transform-origin: center;
+        }
+
+        .animate-ring {
+            animation: pulseRing 2.8s cubic-bezier(0.24, 0, 0.38, 1) infinite;
+            transform-origin: center;
+        }
+
+        #fetus-3d-canvas {
+            touch-action: none;
+            cursor: grab;
+        }
+        #fetus-3d-canvas:active {
+            cursor: grabbing;
+        }
+
+        /* Custom scrollbar */
+        ::-webkit-scrollbar {
+            width: 6px;
+            height: 6px;
+        }
+        ::-webkit-scrollbar-track {
+            background: transparent;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: #cbd5e1;
+            border-radius: 9999px;
+        }
+    </style>
+</head>
+<body class="py-5 px-3 sm:py-8 sm:px-6 flex flex-col items-center">
+
+    <!-- Container Utama -->
+    <main class="w-full max-w-2xl space-y-5">
+
+        <!-- BARIS STATUS AKSES (PUBLIK / ADMIN PIN) & SINKRONISASI SHEET -->
+        <div class="bg-white/90 backdrop-blur-md rounded-2xl px-4 py-3 shadow-sm border border-white flex flex-wrap items-center justify-between gap-2.5">
+            <div class="flex items-center gap-2 min-w-0">
+                <span id="role-indicator-dot" class="w-2.5 h-2.5 rounded-full bg-slate-400 shrink-0"></span>
+                <span id="role-indicator-text" class="text-xs font-semibold text-slate-700 truncate">
+                    Mode Publik (Lihat Saja)
+                </span>
+                <span id="sync-status-badge" class="hidden sm:inline-flex items-center gap-1 text-[11px] font-medium px-2 py-0.5 rounded-full bg-teal-50 text-teal-700 border border-teal-100">
+                    Sheet Terhubung
+                </span>
+            </div>
+
+            <div class="flex items-center gap-2">
+                <!-- Tombol Refresh Data dari Google Sheets -->
+                <button id="btn-refresh-sheet" onclick="refreshFromSheet(true)" title="Muat ulang data terbaru dari Google Sheets" class="px-3 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200/80 text-slate-700 text-xs font-semibold transition-colors flex items-center gap-1.5 cursor-pointer">
+                    <svg id="refresh-icon" class="w-3.5 h-3.5 text-teal-700" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"/>
+                    </svg>
+                    <span id="refresh-btn-text">Segarkan</span>
+                </button>
+
+                <!-- Tombol Masuk Admin / Keluar Admin -->
+                <button id="btn-admin-toggle" onclick="handleAdminButton()" class="px-3.5 py-1.5 rounded-xl bg-teal-700 hover:bg-teal-800 text-white text-xs font-semibold shadow-xs transition-colors cursor-pointer">
+                    Masuk Admin
+                </button>
+            </div>
+        </div>
+
+        <!-- BAGIAN 1: PROFIL KEHAMILAN & VIEWER 3D 360° DINAMIS -->
+        <section class="bg-white/95 backdrop-blur-md rounded-3xl shadow-xl shadow-slate-200/60 border border-white overflow-hidden">
+            <div class="bg-gradient-to-br from-[#e7f3ef] via-[#f8f5ef] to-[#fcecee] pt-6 pb-6 px-5 sm:px-7 border-b border-slate-100">
+                <!-- Badge Identitas Ibu & Tanggal Hari Ini -->
+                <div class="flex flex-wrap items-center justify-between gap-2 mb-5">
+                    <div class="inline-flex items-center gap-2 bg-white/90 backdrop-blur-xs px-3.5 py-1.5 rounded-full text-xs font-semibold text-teal-800 shadow-2xs border border-teal-100/80">
+                        <span class="w-2 h-2 rounded-full bg-teal-500 animate-pulse"></span>
+                        <span>Ibu: Gisa • Fetus A/1 (Tunggal)</span>
+                    </div>
+                    <span id="gender-status-badge" class="inline-flex items-center gap-1.5 text-xs font-semibold px-3 py-1 rounded-full bg-white/85 text-slate-700 border border-slate-200/70 shadow-2xs">
+                        <span>JK: Belum Diketahui</span>
+                    </span>
+                    <span id="today-date-badge" class="text-xs font-medium text-slate-600 bg-white/75 px-3 py-1 rounded-full border border-slate-200/60">
+                        Memuat tanggal...
+                    </span>
+                </div>
+
+                <!-- Hero Profile + Model 3D 360° Interaktif -->
+                <div class="flex flex-col sm:flex-row items-center gap-5 sm:gap-6">
+                    <!-- Viewport 3D Janin 360° -->
+                    <div class="flex flex-col items-center shrink-0">
+                        <div class="relative w-44 h-44 sm:w-48 sm:h-48 flex items-center justify-center">
+                            <div class="absolute inset-0 rounded-full bg-rose-200/40 animate-ring pointer-events-none"></div>
+                            <div id="fetus-3d-wrapper" class="relative w-full h-full rounded-full bg-gradient-to-b from-[#fff2ef] via-[#fde3de] to-[#f8d5ce] border-4 border-white shadow-inner overflow-hidden flex items-center justify-center">
+                                <canvas id="fetus-3d-canvas" class="w-full h-full block" aria-label="Visualisasi 3D janin 360 derajat"></canvas>
+                                <!-- Badge petunjuk 360° -->
+                                <span id="badge-3d-top" class="absolute top-2.5 left-1/2 -translate-x-1/2 pointer-events-none px-2 py-0.5 rounded-full bg-white/85 backdrop-blur-xs text-[10px] font-bold text-teal-800 border border-teal-100 shadow-2xs whitespace-nowrap">
+                                    3D • 360°
+                                </span>
+                                <!-- Badge fase usia & skala perkembangan di bagian bawah lingkaran -->
+                                <span id="badge-3d-stage" class="absolute bottom-2.5 left-1/2 -translate-x-1/2 pointer-events-none px-2.5 py-0.5 rounded-full bg-slate-900/65 backdrop-blur-xs text-[10px] font-semibold text-white shadow-2xs whitespace-nowrap">
+                                    16m 1h • Skala 68%
+                                </span>
+                            </div>
+                        </div>
+
+                        <!-- Switch Sumber Data 3D: Hari Ini vs Kontrol Dipilih -->
+                        <div class="inline-flex p-0.5 bg-white/85 rounded-full border border-slate-200/80 shadow-2xs mt-2">
+                            <button type="button" id="btn-3d-source-today" onclick="set3DSource('today')" class="px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-teal-700 text-white transition-colors cursor-pointer">
+                                Hari Ini
+                            </button>
+                            <button type="button" id="btn-3d-source-control" onclick="set3DSource('control')" class="px-2.5 py-0.5 rounded-full text-[10px] font-bold text-slate-600 hover:text-slate-900 transition-colors cursor-pointer">
+                                Sesuai Kontrol
+                            </button>
+                        </div>
+
+                        <!-- Kontrol Cepat 3D -->
+                        <div class="flex items-center gap-1.5 mt-1.5">
+                            <button type="button" id="btn-toggle-rotate" onclick="toggleAutoRotate()" class="px-2.5 py-1 rounded-full bg-white/90 hover:bg-white text-[11px] font-semibold text-teal-800 border border-teal-100 shadow-2xs transition-colors cursor-pointer">
+                                ⏸ Jeda Putar
+                            </button>
+                            <button type="button" onclick="resetCamera3D()" class="px-2.5 py-1 rounded-full bg-white/90 hover:bg-white text-[11px] font-semibold text-slate-600 hover:text-slate-900 border border-slate-200/70 shadow-2xs transition-colors cursor-pointer" title="Kembalikan posisi kamera awal">
+                                ↺ Reset
+                            </button>
+                        </div>
+                        <span class="text-[10px] text-slate-500 mt-1 text-center">Geser 360° • Zoom • Skala mengikuti usia</span>
+                    </div>
+
+                    <!-- Info Usia Kehamilan Real-time -->
+                    <div class="text-center sm:text-left flex-1">
+                        <span class="text-xs font-bold uppercase tracking-wider text-teal-700">Usia Kehamilan Hari Ini (Otomatis)</span>
+                        <h1 id="live-ga-text" class="text-2xl sm:text-3xl font-extrabold text-slate-800 tracking-tight mt-0.5">
+                            Memuat...
+                        </h1>
+                        <p id="live-countdown-text" class="text-xs sm:text-sm text-slate-600 mt-1.5">
+                            Menuju HPL 15 Mei 2027 (HPHT 08 Agu 2026)
+                        </p>
+
+                        <!-- Progress Bar 40 Minggu -->
+                        <div class="mt-3.5">
+                            <div class="flex justify-between text-[11px] font-medium text-slate-500 mb-1">
+                                <span id="trimester-label">Trimester 2</span>
+                                <span id="progress-percent">0% menuju 40 minggu</span>
+                            </div>
+                            <div class="w-full h-2.5 bg-white/90 rounded-full overflow-hidden border border-slate-200/70 p-0.5">
+                                <div id="pregnancy-progress-bar" class="h-full bg-gradient-to-r from-teal-500 to-emerald-400 rounded-full transition-all duration-500" style="width: 0%;"></div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Estimasi Ukuran / Buah Rata-Rata Mingguan -->
+            <div class="px-5 py-4 sm:px-7 bg-amber-50/45 flex items-start gap-3">
+                <span id="fruit-emoji" class="text-2xl sm:text-3xl bg-white w-11 h-11 rounded-2xl flex items-center justify-center shadow-2xs border border-amber-100 shrink-0">🥑</span>
+                <div>
+                    <div class="flex flex-wrap items-center gap-1.5">
+                        <span class="text-xs font-bold text-amber-900">Estimasi Ukuran &amp; Berat Rata-Rata Mingguan</span>
+                        <span class="text-[10px] font-medium px-2 py-0.5 rounded-full bg-amber-100/80 text-amber-800">Acuan Mingguan</span>
+                    </div>
+                    <p id="weekly-estimate-desc" class="text-xs sm:text-sm text-slate-600 mt-0.5">
+                        Memuat estimasi mingguan...
+                    </p>
+                </div>
+            </div>
+        </section>
+
+        <!-- BAGIAN 2: KARTU BIODATA HASIL USG -->
+        <section class="bg-white/95 backdrop-blur-md rounded-3xl shadow-xl shadow-slate-200/60 border border-white p-5 sm:p-7 space-y-5">
+
+            <!-- Header Kartu + Toggle Mode Santai / Medis -->
+            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-slate-100 pb-4">
+                <div>
+                    <div class="flex flex-wrap items-center gap-2">
+                        <span id="selected-control-badge" class="px-2.5 py-0.5 rounded-lg bg-teal-50 text-teal-800 border border-teal-200/70 text-xs font-bold">
+                            Kontrol #1
+                        </span>
+                        <span id="selected-date-text" class="text-xs font-medium text-slate-500">29 November 2026</span>
+                    </div>
+                    <h2 class="text-lg sm:text-xl font-extrabold text-slate-800 mt-1">
+                        Biodata Janin — Hasil USG
+                    </h2>
+                    <p id="selected-facility-text" class="text-xs text-slate-500 mt-0.5">RS Lira Medika</p>
+                </div>
+
+                <!-- Toggle Mode Santai vs Mode Medis -->
+                <div class="inline-flex p-1 bg-slate-100 rounded-2xl border border-slate-200/70 self-start sm:self-center shrink-0">
+                    <button id="btn-santai" onclick="setMode('santai')" class="px-3.5 py-1.5 rounded-xl text-xs font-semibold transition-all duration-200 bg-white text-teal-800 shadow-2xs cursor-pointer">
+                        Mode Santai
+                    </button>
+                    <button id="btn-medis" onclick="setMode('medis')" class="px-3.5 py-1.5 rounded-xl text-xs font-semibold transition-all duration-200 text-slate-600 hover:text-slate-800 cursor-pointer">
+                        Mode Medis
+                    </button>
+                </div>
+            </div>
+
+            <!-- 4 Metrik Utama USG -->
+            <div class="grid grid-cols-2 gap-3 sm:gap-4">
+                <!-- Usia Saat USG -->
+                <div class="bg-[#f3f8f6] border border-teal-100/80 rounded-2xl p-4 flex flex-col justify-between">
+                    <div class="flex items-center justify-between mb-1.5">
+                        <span class="text-[11px] font-bold uppercase tracking-wider text-teal-700">Usia Saat USG</span>
+                        <span class="text-base">🗓️</span>
+                    </div>
+                    <div>
+                        <p id="card-ga-value" class="text-base sm:text-lg font-bold text-slate-800 font-display">16 Minggu 1 Hari</p>
+                        <p id="card-ga-sub" class="text-xs text-slate-500 mt-1">Ukuran USG: ~15w5d</p>
+                    </div>
+                </div>
+
+                <!-- Perkiraan Lahir (HPL) -->
+                <div class="bg-[#fdf6f5] border border-rose-100/80 rounded-2xl p-4 flex flex-col justify-between">
+                    <div class="flex items-center justify-between mb-1.5">
+                        <span class="text-[11px] font-bold uppercase tracking-wider text-rose-700">HPL Utama</span>
+                        <span class="text-base">👶</span>
+                    </div>
+                    <div>
+                        <p id="card-edd-value" class="text-base sm:text-lg font-bold text-slate-800 font-display">15 Mei 2027</p>
+                        <p id="card-edd-sub" class="text-xs text-slate-500 mt-1">HPHT: 8 Agustus 2026</p>
+                    </div>
+                </div>
+
+                <!-- Berat Janin (EFW) + Selisih Pertumbuhan -->
+                <div class="bg-[#faf7f2] border border-amber-100/90 rounded-2xl p-4 flex flex-col justify-between">
+                    <div class="flex items-center justify-between mb-1.5">
+                        <span class="text-[11px] font-bold uppercase tracking-wider text-amber-800">Berat Janin (EFW)</span>
+                        <span class="text-base">⚖️</span>
+                    </div>
+                    <div>
+                        <p id="card-efw-value" class="text-base sm:text-lg font-bold text-slate-800 font-display">± 135,69 gram</p>
+                        <div id="card-efw-delta" class="mt-1">
+                            <p class="text-xs text-slate-500">Sekitar 5 oz (± 24,42 g)</p>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Detak Jantung (HR) -->
+                <div class="bg-[#fff5f7] border border-pink-100/90 rounded-2xl p-4 flex flex-col justify-between">
+                    <div class="flex items-center justify-between mb-1.5">
+                        <span class="text-[11px] font-bold uppercase tracking-wider text-pink-700">Detak Jantung</span>
+                        <span class="text-base animate-heartbeat">❤️</span>
+                    </div>
+                    <div>
+                        <p id="card-hr-value" class="text-base sm:text-lg font-bold text-slate-800 font-display">142 bpm</p>
+                        <p id="card-hr-sub" class="text-xs text-slate-500 mt-1">Irama aktif &amp; terukur</p>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Rincian Biometri & Pertumbuhan -->
+            <div class="bg-slate-50/85 rounded-2xl border border-slate-200/70 p-4 sm:p-5">
+                <h3 id="detail-section-title" class="text-xs sm:text-sm font-bold text-slate-800 mb-3 flex items-center gap-2">
+                    <span class="w-1.5 h-4 rounded-full bg-teal-500"></span>
+                    <span>Rincian Biometri &amp; Pertumbuhan</span>
+                </h3>
+                <dl id="biometry-details-list" class="divide-y divide-slate-200/60 text-xs sm:text-sm">
+                    <!-- Diisi oleh JavaScript -->
+                </dl>
+            </div>
+
+            <!-- Catatan Pemeriksaan -->
+            <div id="notes-box" class="bg-teal-50/55 border border-teal-100 rounded-2xl p-3.5 text-xs sm:text-sm text-slate-700 flex items-start gap-2.5">
+                <span class="text-base leading-none mt-0.5">📝</span>
+                <div>
+                    <span class="font-semibold text-teal-900">Catatan:</span>
+                    <p id="selected-notes-text" class="text-slate-600 mt-0.5"></p>
+                </div>
+            </div>
+
+            <!-- Pengaturan Profil / Jenis Kelamin (Hanya Muncul Saat Admin Aktif) -->
+            <div id="admin-profile-panel" class="hidden bg-amber-50/60 border border-amber-200/70 rounded-2xl p-4 space-y-3">
+                <div class="flex flex-wrap items-center justify-between gap-2">
+                    <div>
+                        <h3 class="text-xs sm:text-sm font-bold text-amber-950">Pengaturan Profil &amp; Jenis Kelamin (Admin)</h3>
+                        <p class="text-[11px] text-amber-800/80">Ubah jenis kelamin saat hasil USG sudah menunjukkan kepastian</p>
+                    </div>
+                </div>
+                <div class="flex flex-col sm:flex-row sm:items-center gap-2.5">
+                    <label for="profile-gender-select" class="text-xs font-semibold text-slate-700 shrink-0">
+                        Jenis Kelamin Janin:
+                    </label>
+                    <select id="profile-gender-select" onchange="updateProfileGender(this.value)" class="flex-1 px-3.5 py-2 rounded-xl border border-amber-200 bg-white text-xs sm:text-sm font-semibold text-slate-800 focus:outline-none focus:ring-2 focus:ring-teal-500/30 focus:border-teal-600 cursor-pointer">
+                        <option value="Belum Diketahui">Belum Diketahui</option>
+                        <option value="Laki-laki">Laki-laki</option>
+                        <option value="Perempuan">Perempuan</option>
+                    </select>
+                </div>
+            </div>
+
+            <!-- Tombol Aksi: Tambah Hasil USG (Hanya Muncul Saat Admin Aktif) & Preview Status WhatsApp -->
+            <div id="action-buttons-grid" class="grid grid-cols-1 gap-3 pt-1">
+                <button id="btn-open-add-modal" onclick="openAddModal()" class="hidden py-3.5 px-4 rounded-2xl bg-teal-700 hover:bg-teal-800 active:scale-[0.99] text-white font-semibold text-xs sm:text-sm shadow-md shadow-teal-700/20 transition-all duration-200 items-center justify-center gap-2 cursor-pointer">
+                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.2" d="M12 4v16m8-8H4"/>
+                    </svg>
+                    <span>Tambah Hasil Kontrol USG</span>
+                </button>
+
+                <button onclick="openWaPreviewModal()" class="py-3.5 px-4 rounded-2xl bg-emerald-600 hover:bg-emerald-700 active:scale-[0.99] text-white font-semibold text-xs sm:text-sm shadow-md shadow-emerald-600/20 transition-all duration-200 flex items-center justify-center gap-2 cursor-pointer">
+                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/>
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z"/>
+                    </svg>
+                    <span>Preview &amp; Update Status WA</span>
+                </button>
+            </div>
+
+            <!-- Toast Notifikasi -->
+            <div id="toast-msg" class="hidden rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-800 px-4 py-2.5 text-xs font-medium text-center transition-all">
+                Pesan berhasil!
+            </div>
+        </section>
+
+        <!-- BAGIAN 3: RIWAYAT MULTI-KONTROL -->
+        <section class="bg-white/95 backdrop-blur-md rounded-3xl shadow-xl shadow-slate-200/60 border border-white p-5 sm:p-7 space-y-4">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+                <div>
+                    <h2 class="text-base sm:text-lg font-extrabold text-slate-800">Riwayat Multi-Kontrol</h2>
+                    <p class="text-xs text-slate-500">Pilih sesi kontrol untuk melihat biodata &amp; selisih pertumbuhan</p>
+                </div>
+                <span id="total-controls-badge" class="text-xs font-semibold px-3 py-1 rounded-full bg-slate-100 text-slate-700">
+                    1 Kontrol
+                </span>
+            </div>
+
+            <div id="controls-timeline" class="space-y-2.5">
+                <!-- Diisi oleh JavaScript -->
+            </div>
+        </section>
+
+        <!-- Footer Catatan Medis -->
+        <footer class="text-center px-4 pb-4">
+            <p class="text-[11px] leading-relaxed text-slate-400">
+                *Catatan: Angka biometri merupakan ringkasan hasil pemeriksaan USG untuk ibu Gisa dan bukan pengganti diagnosis dokter kandungan.
+            </p>
+        </footer>
+    </main>
+
+    <!-- MODAL LOGIN PIN ADMIN -->
+    <div id="pin-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/50 backdrop-blur-xs p-4">
+        <div class="bg-white w-full max-w-sm rounded-3xl shadow-2xl border border-slate-100 overflow-hidden">
+            <div class="bg-gradient-to-r from-[#eaf4f0] to-[#f8f5ef] px-5 py-4 border-b border-slate-100 flex items-center justify-between">
+                <div>
+                    <h3 class="text-base font-extrabold text-slate-800">Masuk Mode Admin</h3>
+                    <p class="text-xs text-slate-500">Masukkan PIN untuk menambah hasil kontrol USG</p>
+                </div>
+                <button onclick="closePinModal()" class="w-8 h-8 rounded-full bg-white/80 hover:bg-white text-slate-500 hover:text-slate-800 flex items-center justify-center text-lg font-bold cursor-pointer" aria-label="Tutup modal PIN">
+                    ×
+                </button>
+            </div>
+
+            <form onsubmit="submitAdminPin(event)" class="p-5 space-y-4">
+                <div>
+                    <label for="admin-pin-input" class="block text-xs font-bold text-slate-700 mb-1.5">
+                        PIN Admin
+                    </label>
+                    <input type="password" id="admin-pin-input" inputmode="numeric" autocomplete="current-password" required placeholder="Masukkan PIN..." class="w-full px-4 py-2.5 rounded-xl border border-slate-200 text-sm text-slate-800 tracking-widest focus:outline-none focus:ring-2 focus:ring-teal-500/30 focus:border-teal-600">
+                    <p id="pin-error-msg" class="hidden text-xs text-rose-600 font-medium mt-1.5">
+                        PIN tidak sesuai. Silakan coba lagi.
+                    </p>
+                </div>
+
+                <div class="flex items-center justify-end gap-2 pt-1">
+                    <button type="button" onclick="closePinModal()" class="px-4 py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-semibold text-xs cursor-pointer">
+                        Batal
+                    </button>
+                    <button type="submit" class="px-5 py-2.5 rounded-xl bg-teal-700 hover:bg-teal-800 text-white font-semibold text-xs shadow-sm cursor-pointer">
+                        Buka Akses Admin
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- MODAL FORM TAMBAH HASIL KONTROL USG -->
+    <div id="add-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/50 backdrop-blur-xs p-3 sm:p-5 overflow-y-auto">
+        <div class="bg-white w-full max-w-lg rounded-3xl shadow-2xl border border-slate-100 overflow-hidden my-auto">
+            <div class="bg-gradient-to-r from-[#eaf4f0] to-[#f8f5ef] px-5 py-4 border-b border-slate-100 flex items-center justify-between">
+                <div>
+                    <h3 class="text-base sm:text-lg font-extrabold text-slate-800">Tambah Hasil Kontrol USG</h3>
+                    <p class="text-xs text-slate-500">Isi sesuai angka pada hasil USG Gisa (kosongkan jika tidak ada)</p>
+                </div>
+                <button onclick="closeAddModal()" class="w-8 h-8 rounded-full bg-white/80 hover:bg-white text-slate-500 hover:text-slate-800 flex items-center justify-center text-lg font-bold cursor-pointer" aria-label="Tutup form">
+                    ×
+                </button>
+            </div>
+
+            <form id="usg-form" onsubmit="saveNewControl(event)" class="p-5 space-y-4 max-h-[80vh] overflow-y-auto">
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+                    <div>
+                        <label for="input-date" class="block text-xs font-bold text-slate-700 mb-1">
+                            Tanggal Periksa <span class="text-rose-500">*</span>
+                        </label>
+                        <input type="date" id="input-date" required class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm text-slate-800 focus:outline-none focus:ring-2 focus:ring-teal-500/30 focus:border-teal-600">
+                    </div>
+                    <div>
+                        <label for="input-facility" class="block text-xs font-bold text-slate-700 mb-1">
+                            Tempat / Rumah Sakit
+                        </label>
+                        <input type="text" id="input-facility" placeholder="Contoh: RS Lira Medika" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm text-slate-800 focus:outline-none focus:ring-2 focus:ring-teal-500/30 focus:border-teal-600">
+                    </div>
+                </div>
+
+                <!-- Usia Kehamilan (GA) -->
+                <div class="bg-slate-50/90 p-3.5 rounded-2xl border border-slate-200/70">
+                    <label class="block text-xs font-bold text-slate-700 mb-1.5">
+                        Usia Kehamilan di Hasil USG (<span class="font-mono text-teal-700">GA</span>)
+                    </label>
+                    <div class="grid grid-cols-2 gap-3">
+                        <div class="relative">
+                            <input type="number" id="input-ga-weeks" min="1" max="44" placeholder="Minggu (mis. 20)" class="w-full px-3.5 py-2 rounded-xl border border-slate-200 bg-white text-sm text-slate-800 focus:outline-none focus:ring-2 focus:ring-teal-500/30 focus:border-teal-600">
+                            <span class="absolute right-3 top-2.5 text-xs text-slate-400">mgg</span>
+                        </div>
+                        <div class="relative">
+                            <input type="number" id="input-ga-days" min="0" max="6" placeholder="Hari (mis. 3)" class="w-full px-3.5 py-2 rounded-xl border border-slate-200 bg-white text-sm text-slate-800 focus:outline-none focus:ring-2 focus:ring-teal-500/30 focus:border-teal-600">
+                            <span class="absolute right-3 top-2.5 text-xs text-slate-400">hr</span>
+                        </div>
+                    </div>
+                    <p class="text-[11px] text-slate-400 mt-1.5">Jika dikosongkan, dihitung otomatis dari HPHT (08/08/2026).</p>
+                </div>
+
+                <!-- Berat Janin (EFW) & Detak Jantung (HR) -->
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+                    <div>
+                        <label for="input-efw" class="block text-xs font-bold text-slate-700 mb-1">
+                            Perkiraan Berat Janin (<span class="font-mono text-teal-700">EFW</span>)
+                        </label>
+                        <div class="relative">
+                            <input type="number" step="0.01" id="input-efw" placeholder="Contoh: 325.5" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm text-slate-800 focus:outline-none focus:ring-2 focus:ring-teal-500/30 focus:border-teal-600">
+                            <span class="absolute right-3 top-2.5 text-xs text-slate-400">gram</span>
+                        </div>
+                    </div>
+                    <div>
+                        <label for="input-hr" class="block text-xs font-bold text-slate-700 mb-1">
+                            Detak Jantung Janin (<span class="font-mono text-teal-700">HR</span>)
+                        </label>
+                        <div class="relative">
+                            <input type="number" id="input-hr" placeholder="Contoh: 145" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm text-slate-800 focus:outline-none focus:ring-2 focus:ring-teal-500/30 focus:border-teal-600">
+                            <span class="absolute right-3 top-2.5 text-xs text-slate-400">bpm</span>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Ukuran Biometri (BPD, AC, FL) -->
+                <div>
+                    <label class="block text-xs font-bold text-slate-700 mb-1.5">
+                        Ukuran Tubuh Janin <span class="font-normal text-slate-400">(opsional, dalam cm)</span>
+                    </label>
+                    <div class="grid grid-cols-3 gap-2.5">
+                        <div>
+                            <input type="number" step="0.01" id="input-bpd" placeholder="BPD (cm)" class="w-full px-3 py-2 rounded-xl border border-slate-200 text-sm text-slate-800 focus:outline-none focus:ring-2 focus:ring-teal-500/30 focus:border-teal-600">
+                            <p class="text-[10px] text-slate-400 mt-1">Diameter kepala</p>
+                        </div>
+                        <div>
+                            <input type="number" step="0.01" id="input-ac" placeholder="AC (cm)" class="w-full px-3 py-2 rounded-xl border border-slate-200 text-sm text-slate-800 focus:outline-none focus:ring-2 focus:ring-teal-500/30 focus:border-teal-600">
+                            <p class="text-[10px] text-slate-400 mt-1">Lingkar perut</p>
+                        </div>
+                        <div>
+                            <input type="number" step="0.01" id="input-fl" placeholder="FL (cm)" class="w-full px-3 py-2 rounded-xl border border-slate-200 text-sm text-slate-800 focus:outline-none focus:ring-2 focus:ring-teal-500/30 focus:border-teal-600">
+                            <p class="text-[10px] text-slate-400 mt-1">Tulang paha</p>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Jenis Kelamin pada Sesi Kontrol Ini -->
+                <div>
+                    <label for="input-gender" class="block text-xs font-bold text-slate-700 mb-1">
+                        Jenis Kelamin Janin <span class="font-normal text-slate-400">(opsional, bisa diubah kapan saja)</span>
+                    </label>
+                    <select id="input-gender" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 bg-white text-sm text-slate-800 focus:outline-none focus:ring-2 focus:ring-teal-500/30 focus:border-teal-600">
+                        <option value="">Ikuti profil saat ini (Belum Diketahui)</option>
+                        <option value="Belum Diketahui">Belum Diketahui</option>
+                        <option value="Laki-laki">Laki-laki</option>
+                        <option value="Perempuan">Perempuan</option>
+                    </select>
+                </div>
+
+                <!-- Catatan -->
+                <div>
+                    <label for="input-notes" class="block text-xs font-bold text-slate-700 mb-1">
+                        Catatan Hasil USG <span class="font-normal text-slate-400">(opsional)</span>
+                    </label>
+                    <textarea id="input-notes" rows="2" placeholder="Contoh: Fetus A/1 tunggal, kondisi baik, plasenta normal." class="w-full px-3.5 py-2 rounded-xl border border-slate-200 text-sm text-slate-800 focus:outline-none focus:ring-2 focus:ring-teal-500/30 focus:border-teal-600"></textarea>
+                </div>
+
+                <div class="flex items-center justify-end gap-2.5 pt-2 border-t border-slate-100">
+                    <button type="button" onclick="closeAddModal()" class="px-4 py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-semibold text-xs sm:text-sm cursor-pointer">
+                        Batal
+                    </button>
+                    <button id="btn-submit-control" type="submit" class="px-5 py-2.5 rounded-xl bg-teal-700 hover:bg-teal-800 text-white font-semibold text-xs sm:text-sm shadow-md shadow-teal-700/20 cursor-pointer">
+                        Simpan ke Sheet
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- MODAL PREVIEW STATUS WHATSAPP -->
+    <div id="wa-preview-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/55 backdrop-blur-xs p-3 sm:p-5 overflow-y-auto">
+        <div class="bg-white w-full max-w-lg rounded-3xl shadow-2xl border border-slate-100 overflow-hidden my-auto">
+            <div class="bg-gradient-to-r from-[#e6f6ee] via-[#f2fbf6] to-[#eaf6f3] px-5 py-4 border-b border-emerald-100 flex items-center justify-between">
+                <div class="flex items-center gap-2.5">
+                    <span class="w-9 h-9 rounded-2xl bg-emerald-600 text-white flex items-center justify-center text-base shadow-xs">💬</span>
+                    <div>
+                        <h3 class="text-base sm:text-lg font-extrabold text-slate-800">Preview Status WhatsApp</h3>
+                        <p class="text-xs text-slate-500">Periksa atau sesuaikan teks sebelum dibagikan ke Status / Chat WA</p>
+                    </div>
+                </div>
+                <button onclick="closeWaPreviewModal()" class="w-8 h-8 rounded-full bg-white/85 hover:bg-white text-slate-500 hover:text-slate-800 flex items-center justify-center text-lg font-bold cursor-pointer" aria-label="Tutup preview WhatsApp">
+                    ×
+                </button>
+            </div>
+
+            <div class="p-5 space-y-4 max-h-[82vh] overflow-y-auto">
+                <!-- Kartu Pratinjau Visual ala Status WhatsApp -->
+                <div>
+                    <div class="flex items-center justify-between mb-1.5">
+                        <span class="text-[11px] font-bold uppercase tracking-wider text-emerald-700">Pratinjau Tampilan Status WA</span>
+                        <button type="button" onclick="resetWaPreviewText()" class="text-[11px] font-semibold text-teal-700 hover:text-teal-900 underline cursor-pointer">
+                            Reset ke Format Otomatis
+                        </button>
+                    </div>
+                    <div class="rounded-2xl bg-gradient-to-br from-[#075e54] via-[#128c7e] to-[#25d366] p-4 sm:p-5 text-white shadow-inner">
+                        <div class="flex items-center justify-between text-[11px] text-emerald-100/90 mb-2.5 pb-2 border-b border-white/15">
+                            <span class="font-semibold">Status Saya • Ibu Gisa</span>
+                            <span id="wa-preview-time">Baru saja</span>
+                        </div>
+                        <pre id="wa-visual-preview-box" class="whitespace-pre-wrap break-words font-sans text-xs sm:text-[13px] leading-relaxed text-white/95 bg-black/15 rounded-xl p-3.5 border border-white/15"></pre>
+
+                        <!-- Link Preview Web Aplikasi -->
+                        <a id="wa-link-preview-card" href="https://perkembangan-janin.netlify.app" target="_blank" rel="noopener noreferrer" class="mt-3 flex items-center gap-3 rounded-xl bg-black/25 hover:bg-black/30 transition-colors p-2.5 border border-white/15 text-left">
+                            <div class="w-12 h-12 rounded-lg bg-white/15 flex items-center justify-center text-xl shrink-0">🤰</div>
+                            <div class="min-w-0 flex-1">
+                                <p id="wa-preview-site-title" class="text-xs font-bold text-white truncate">Biodata &amp; Perkembangan Janin — Gisa</p>
+                                <p id="wa-preview-site-desc" class="text-[11px] text-emerald-100/85 truncate">Pantau usia kehamilan, berat janin USG, &amp; riwayat kontrol</p>
+                                <p id="wa-preview-site-url" class="text-[10px] text-emerald-200/90 font-mono truncate mt-0.5"></p>
+                            </div>
+                        </a>
+                    </div>
+                </div>
+
+                <!-- Kolom Edit Langsung Teks Status Sebelum Dibagikan -->
+                <div>
+                    <label for="wa-editable-textarea" class="block text-xs font-bold text-slate-700 mb-1.5">
+                        Edit Teks Status / Pesan WA
+                    </label>
+                    <textarea id="wa-editable-textarea" rows="7" oninput="syncWaVisualPreview()" class="w-full px-3.5 py-2.5 rounded-2xl border border-slate-200 bg-slate-50/70 text-xs sm:text-sm text-slate-800 leading-relaxed focus:outline-none focus:bg-white focus:ring-2 focus:ring-emerald-500/30 focus:border-emerald-600"></textarea>
+                    <p class="text-[11px] text-slate-400 mt-1">
+                        Catatan: Untuk update ke Status WA, salin teks lalu tempelkan pada fitur Status di aplikasi WhatsApp Anda.
+                    </p>
+                </div>
+
+                <!-- Tombol Aksi Salin & Buka WhatsApp -->
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5 pt-1">
+                    <button type="button" onclick="copyEditedWaText()" class="py-3 px-4 rounded-2xl bg-slate-100 hover:bg-slate-200/90 text-slate-800 font-semibold text-xs sm:text-sm transition-colors flex items-center justify-center gap-2 cursor-pointer">
+                        <svg class="w-4 h-4 text-emerald-700" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 5H6a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2v-1M8 5a2 2 0 002 2h2a2 2 0 002-2M8 5a2 2 0 012-2h2a2 2 0 012 2m0 0h2a2 2 0 012 2v3m2 4H10m0 0l3-3m-3 3l3 3"/>
+                        </svg>
+                        <span>Salin Teks Status</span>
+                    </button>
+
+                    <a id="btn-open-whatsapp-link" href="https://wa.me/" target="_blank" rel="noopener noreferrer" onclick="prepareWhatsappShareLink(event)" class="py-3 px-4 rounded-2xl bg-emerald-600 hover:bg-emerald-700 text-white font-semibold text-xs sm:text-sm shadow-md shadow-emerald-600/20 transition-colors flex items-center justify-center gap-2">
+                        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 6H6a2 2 0 00-2 2v10a2 2 0 002 2h10a2 2 0 002-2v-4M14 4h6m0 0v6m0-6L10 14"/>
+                        </svg>
+                        <span>Buka di WhatsApp</span>
+                    </a>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Buffer untuk menyalin teks WhatsApp -->
+    <textarea id="summary-buffer" class="sr-only" aria-hidden="true" readonly></textarea>
+
+    <script>
+        // =========================================================================
+        // 0. VISUALISASI 3D JANIN INTERAKTIF 360° TERHUBUNG PERKEMBANGAN JANIN
+        // =========================================================================
+        let scene3D, camera3D, renderer3D, controls3D, fetusGroup3D, headGroup3D, heartMesh3D, fillLight3D, rimLight3D;
+        let autoRotate3D = true;
+        let source3DMode = 'today'; // 'today' | 'control'
+        let targetFetusScale = 0.72;
+        let currentFetusScale = 0.72;
+        let targetHeadScale = 1.08;
+        let currentHeadScale = 1.08;
+        let currentHeartBpm3D = 142;
+        let currentFloatAmp3D = 0.045;
+
+        function computeGrowthScaleFromWeeks(weeks, days = 0, efwGrams = null) {
+            const totalWeeks = Math.max(8, Math.min(41, Number(weeks || 16) + Number(days || 0) / 7));
+            // Progres bertahap dari minggu 12 (0.58) ke minggu 40 (1.06) agar proporsional di dalam rahim
+            const progress = Math.max(0, Math.min(1, (totalWeeks - 12) / 28));
+            let baseScale = 0.58 + Math.pow(progress, 0.85) * 0.48;
+
+            // Penyesuaian halus jika data berat EFW tersedia pada kontrol
+            if (efwGrams !== null && efwGrams !== undefined && !isNaN(Number(efwGrams)) && Number(efwGrams) > 0) {
+                const weightRatio = Math.max(0, Math.min(1, Number(efwGrams) / 3500));
+                const weightScale = 0.60 + Math.pow(weightRatio, 0.42) * 0.46;
+                baseScale = baseScale * 0.65 + weightScale * 0.35;
+            }
+
+            // Proporsi kepala janin: lebih besar relatif terhadap tubuh di awal kehamilan, makin proporsional mendekati lahir
+            const headRatio = 1.12 - progress * 0.16;
+
+            // Ruang gerak di rahim: lebih bebas di trimester 2, makin tenang mendekati HPL
+            const floatAmp = 0.052 - progress * 0.028;
+
+            return {
+                scale: Number(baseScale.toFixed(3)),
+                headScale: Number(headRatio.toFixed(3)),
+                floatAmp: Number(floatAmp.toFixed(4)),
+                displayPercent: Math.round(52 + progress * 48)
+            };
+        }
+
+        function set3DSource(mode) {
+            source3DMode = mode === 'control' ? 'control' : 'today';
+            const btnToday = document.getElementById('btn-3d-source-today');
+            const btnControl = document.getElementById('btn-3d-source-control');
+            if (btnToday && btnControl) {
+                if (source3DMode === 'today') {
+                    btnToday.className = 'px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-teal-700 text-white transition-colors cursor-pointer';
+                    btnControl.className = 'px-2.5 py-0.5 rounded-full text-[10px] font-bold text-slate-600 hover:text-slate-900 transition-colors cursor-pointer';
+                } else {
+                    btnControl.className = 'px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-teal-700 text-white transition-colors cursor-pointer';
+                    btnToday.className = 'px-2.5 py-0.5 rounded-full text-[10px] font-bold text-slate-600 hover:text-slate-900 transition-colors cursor-pointer';
+                }
+            }
+            updateFetus3DState();
+        }
+
+        function updateFetus3DState() {
+            const liveGA = calculateGAFromLMP(new Date());
+            const idx = controls.findIndex(c => String(c.id) === String(selectedControlId));
+            const ctrl = idx !== -1 ? controls[idx] : (controls[controls.length - 1] || INITIAL_CONTROL);
+
+            let weeks = liveGA.weeks;
+            let days = liveGA.days;
+            let efw = null;
+            let bpm = (ctrl && ctrl.hrBpm) ? Number(ctrl.hrBpm) : 142;
+
+            if (source3DMode === 'control' && ctrl) {
+                weeks = ctrl.gaWeeks;
+                days = ctrl.gaDays;
+                efw = ctrl.efwGrams;
+            }
+
+            const metrics = computeGrowthScaleFromWeeks(weeks, days, efw);
+            targetFetusScale = metrics.scale;
+            targetHeadScale = metrics.headScale;
+            currentFloatAmp3D = metrics.floatAmp;
+            currentHeartBpm3D = Math.max(90, Math.min(200, bpm || 142));
+
+            // Perbarui label status di lingkaran 3D
+            const stageBadge = document.getElementById('badge-3d-stage');
+            if (stageBadge) {
+                const weightHint = (source3DMode === 'control' && efw) ? ` • ${Math.round(efw)}g` : '';
+                stageBadge.textContent = `${weeks}m ${days}h${weightHint} • ${metrics.displayPercent}%`;
+            }
+
+            const topBadge = document.getElementById('badge-3d-top');
+            if (topBadge) {
+                topBadge.textContent = source3DMode === 'control'
+                    ? `3D • Kontrol #${Math.max(1, idx + 1)}`
+                    : `3D • 360°`;
+            }
+
+            // Sesuaikan nuansa cahaya aksen berdasarkan jenis kelamin
+            if (fillLight3D && rimLight3D) {
+                if (currentGender === 'Laki-laki') {
+                    fillLight3D.color.setHex(0x7dd3fc);
+                    rimLight3D.color.setHex(0x93c5fd);
+                } else if (currentGender === 'Perempuan') {
+                    fillLight3D.color.setHex(0xfda4af);
+                    rimLight3D.color.setHex(0xf9a8d4);
+                } else {
+                    fillLight3D.color.setHex(0x99f6e4);
+                    rimLight3D.color.setHex(0xffb4a2);
+                }
+            }
+        }
+
+        function initFetus3D() {
+            const canvas = document.getElementById('fetus-3d-canvas');
+            const wrapper = document.getElementById('fetus-3d-wrapper');
+            if (!canvas || !wrapper || typeof THREE === 'undefined') return;
+
+            const width = wrapper.clientWidth || 184;
+            const height = wrapper.clientHeight || 184;
+
+            scene3D = new THREE.Scene();
+
+            camera3D = new THREE.PerspectiveCamera(36, width / height, 0.1, 100);
+            camera3D.position.set(0, 0.25, 4.35);
+
+            renderer3D = new THREE.WebGLRenderer({
+                canvas: canvas,
+                alpha: true,
+                antialias: true
+            });
+            renderer3D.setSize(width, height);
+            renderer3D.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+            renderer3D.outputEncoding = THREE.sRGBEncoding;
+
+            // Pencahayaan hangat dan lembut
+            const ambientLight = new THREE.AmbientLight(0xfff5f0, 0.9);
+            scene3D.add(ambientLight);
+
+            const keyLight = new THREE.DirectionalLight(0xffffff, 0.85);
+            keyLight.position.set(3, 4, 4);
+            scene3D.add(keyLight);
+
+            rimLight3D = new THREE.DirectionalLight(0xffb4a2, 0.55);
+            rimLight3D.position.set(-3, -2, -3);
+            scene3D.add(rimLight3D);
+
+            fillLight3D = new THREE.PointLight(0x99f6e4, 0.45, 10);
+            fillLight3D.position.set(-2.5, 2, 2.5);
+            scene3D.add(fillLight3D);
+
+            // Grup Utama Janin 3D
+            fetusGroup3D = new THREE.Group();
+            scene3D.add(fetusGroup3D);
+
+            // Material Kulit Janin Hangat & Halus
+            const skinMat = new THREE.MeshStandardMaterial({
+                color: 0xffd7c7,
+                roughness: 0.48,
+                metalness: 0.04
+            });
+
+            const cheekMat = new THREE.MeshStandardMaterial({
+                color: 0xf69b9b,
+                roughness: 0.6,
+                transparent: true,
+                opacity: 0.55
+            });
+
+            const eyeLineMat = new THREE.MeshStandardMaterial({
+                color: 0x7c584c,
+                roughness: 0.5
+            });
+
+            // 1. Kepala Janin
+            headGroup3D = new THREE.Group();
+            headGroup3D.position.set(0.05, 0.56, 0.08);
+            headGroup3D.rotation.set(0.18, 0.12, -0.15);
+
+            const headGeo = new THREE.SphereGeometry(0.54, 36, 36);
+            headGeo.scale(0.96, 1.06, 1.02);
+            const headMesh = new THREE.Mesh(headGeo, skinMat);
+            headGroup3D.add(headMesh);
+
+            // Hidung mungil
+            const noseGeo = new THREE.SphereGeometry(0.075, 18, 18);
+            const noseMesh = new THREE.Mesh(noseGeo, skinMat);
+            noseMesh.position.set(0, -0.04, 0.53);
+            headGroup3D.add(noseMesh);
+
+            // Telinga kiri & kanan
+            const earGeo = new THREE.SphereGeometry(0.11, 18, 18);
+            earGeo.scale(0.45, 1.15, 0.85);
+            const earLeft = new THREE.Mesh(earGeo, skinMat);
+            earLeft.position.set(-0.50, -0.02, -0.04);
+            const earRight = new THREE.Mesh(earGeo, skinMat);
+            earRight.position.set(0.50, -0.02, -0.04);
+            headGroup3D.add(earLeft, earRight);
+
+            // Pipi merona
+            const cheekGeo = new THREE.SphereGeometry(0.095, 16, 16);
+            cheekGeo.scale(1.1, 0.8, 0.4);
+            const cheekL = new THREE.Mesh(cheekGeo, cheekMat);
+            cheekL.position.set(-0.24, -0.10, 0.46);
+            const cheekR = new THREE.Mesh(cheekGeo, cheekMat);
+            cheekR.position.set(0.24, -0.10, 0.46);
+            headGroup3D.add(cheekL, cheekR);
+
+            // Mata terpejam damai (lengkung 3D)
+            function createClosedEye(xOffset) {
+                const curve = new THREE.QuadraticBezierCurve3(
+                    new THREE.Vector3(-0.08, 0.02, 0),
+                    new THREE.Vector3(0, -0.035, 0.025),
+                    new THREE.Vector3(0.08, 0.02, 0)
+                );
+                const tube = new THREE.TubeGeometry(curve, 16, 0.015, 8, false);
+                const mesh = new THREE.Mesh(tube, eyeLineMat);
+                mesh.position.set(xOffset, 0.04, 0.51);
+                mesh.rotation.y = xOffset * 0.45;
+                return mesh;
+            }
+            headGroup3D.add(createClosedEye(-0.19), createClosedEye(0.19));
+
+            // Senyum lembut
+            const smileCurve = new THREE.QuadraticBezierCurve3(
+                new THREE.Vector3(-0.07, 0.01, 0),
+                new THREE.Vector3(0, -0.025, 0.015),
+                new THREE.Vector3(0.07, 0.01, 0)
+            );
+            const smileMesh = new THREE.Mesh(
+                new THREE.TubeGeometry(smileCurve, 16, 0.013, 8, false),
+                eyeLineMat
+            );
+            smileMesh.position.set(0, -0.19, 0.49);
+            headGroup3D.add(smileMesh);
+
+            fetusGroup3D.add(headGroup3D);
+
+            // 2. Tubuh Meringkuk (Curve Tube + Kapsul Organik)
+            const spineCurve = new THREE.CatmullRomCurve3([
+                new THREE.Vector3(0.02, 0.14, 0.02),
+                new THREE.Vector3(-0.14, -0.18, -0.14),
+                new THREE.Vector3(-0.08, -0.56, -0.04),
+                new THREE.Vector3(0.14, -0.74, 0.18)
+            ]);
+            const torsoGeo = new THREE.TubeGeometry(spineCurve, 32, 0.34, 24, false);
+            const torsoMesh = new THREE.Mesh(torsoGeo, skinMat);
+            fetusGroup3D.add(torsoMesh);
+
+            const upperTorsoCap = new THREE.Mesh(new THREE.SphereGeometry(0.34, 24, 24), skinMat);
+            upperTorsoCap.position.set(0.02, 0.14, 0.02);
+            const lowerTorsoCap = new THREE.Mesh(new THREE.SphereGeometry(0.33, 24, 24), skinMat);
+            lowerTorsoCap.position.set(0.14, -0.74, 0.18);
+            fetusGroup3D.add(upperTorsoCap, lowerTorsoCap);
+
+            // 3. Tangan Kiri & Kanan Meringkuk di Dada
+            function createArm(side) {
+                const armCurve = new THREE.CatmullRomCurve3([
+                    new THREE.Vector3(side * 0.30, 0.05, 0.02),
+                    new THREE.Vector3(side * 0.36, -0.16, 0.24),
+                    new THREE.Vector3(side * 0.14, -0.06, 0.42)
+                ]);
+                const armGeo = new THREE.TubeGeometry(armCurve, 24, 0.095, 16, false);
+                const armMesh = new THREE.Mesh(armGeo, skinMat);
+                const handMesh = new THREE.Mesh(new THREE.SphereGeometry(0.105, 16, 16), skinMat);
+                handMesh.position.set(side * 0.14, -0.06, 0.42);
+                const group = new THREE.Group();
+                group.add(armMesh, handMesh);
+                return group;
+            }
+            fetusGroup3D.add(createArm(-1), createArm(1));
+
+            // 4. Kaki Kiri & Kanan Menekuk Lembut
+            function createLeg(side) {
+                const legCurve = new THREE.CatmullRomCurve3([
+                    new THREE.Vector3(side * 0.20, -0.72, 0.14),
+                    new THREE.Vector3(side * 0.32, -0.52, 0.44),
+                    new THREE.Vector3(side * 0.12, -0.82, 0.52)
+                ]);
+                const legGeo = new THREE.TubeGeometry(legCurve, 24, 0.115, 16, false);
+                const legMesh = new THREE.Mesh(legGeo, skinMat);
+                const footGeo = new THREE.SphereGeometry(0.12, 16, 16);
+                footGeo.scale(0.85, 0.85, 1.35);
+                const footMesh = new THREE.Mesh(footGeo, skinMat);
+                footMesh.position.set(side * 0.12, -0.84, 0.55);
+                const group = new THREE.Group();
+                group.add(legMesh, footMesh);
+                return group;
+            }
+            fetusGroup3D.add(createLeg(-1), createLeg(1));
+
+            // 5. Tali Pusar Spiral Halus
+            const cordPoints = [];
+            for (let i = 0; i <= 40; i++) {
+                const t = i / 40;
+                const angle = t * Math.PI * 2.5;
+                const x = 0.06 + Math.sin(angle) * (0.14 + t * 0.45);
+                const y = -0.35 - t * 0.65;
+                const z = 0.34 + Math.cos(angle) * (0.12 + t * 0.35);
+                cordPoints.push(new THREE.Vector3(x, y, z));
+            }
+            const cordCurve = new THREE.CatmullRomCurve3(cordPoints);
+            const cordMat = new THREE.MeshStandardMaterial({
+                color: 0xf49797,
+                roughness: 0.4,
+                transparent: true,
+                opacity: 0.88
+            });
+            const cordMesh = new THREE.Mesh(
+                new THREE.TubeGeometry(cordCurve, 48, 0.042, 12, false),
+                cordMat
+            );
+            fetusGroup3D.add(cordMesh);
+
+            // 6. Hati 3D Berdetak di Dada Janin
+            const heartShape = new THREE.Shape();
+            const hx = 0, hy = 0;
+            heartShape.moveTo(hx, hy);
+            heartShape.bezierCurveTo(hx, hy + 0.03, hx - 0.05, hy + 0.08, hx - 0.09, hy + 0.08);
+            heartShape.bezierCurveTo(hx - 0.15, hy + 0.08, hx - 0.15, hy, hx - 0.15, hy);
+            heartShape.bezierCurveTo(hx - 0.15, hy - 0.05, hx - 0.09, hy - 0.11, hx, hy - 0.16);
+            heartShape.bezierCurveTo(hx + 0.09, hy - 0.11, hx + 0.15, hy - 0.05, hx + 0.15, hy);
+            heartShape.bezierCurveTo(hx + 0.15, hy, hx + 0.15, hy + 0.08, hx + 0.09, hy + 0.08);
+            heartShape.bezierCurveTo(hx + 0.05, hy + 0.08, hx, hy + 0.03, hx, hy);
+
+            const heartGeo = new THREE.ExtrudeGeometry(heartShape, {
+                depth: 0.05,
+                bevelEnabled: true,
+                bevelSegments: 3,
+                steps: 1,
+                bevelSize: 0.02,
+                bevelThickness: 0.02
+            });
+            heartGeo.center();
+
+            const heartMat = new THREE.MeshStandardMaterial({
+                color: 0xf43f5e,
+                emissive: 0xbe123c,
+                emissiveIntensity: 0.35,
+                roughness: 0.3
+            });
+            heartMesh3D = new THREE.Mesh(heartGeo, heartMat);
+            heartMesh3D.position.set(0.03, -0.14, 0.37);
+            fetusGroup3D.add(heartMesh3D);
+
+            // 7. Gelembung Rahim Transparan (Amniotic Sac) & Partikel Hangat
+            const sacGeo = new THREE.SphereGeometry(1.42, 36, 36);
+            const sacMat = new THREE.MeshPhysicalMaterial({
+                color: 0xfff5f5,
+                transparent: true,
+                opacity: 0.18,
+                roughness: 0.15,
+                side: THREE.BackSide
+            });
+            const sacMesh = new THREE.Mesh(sacGeo, sacMat);
+            scene3D.add(sacMesh);
+
+            // Partikel cahaya mengambang lembut
+            const particleCount = 28;
+            const pGeo = new THREE.BufferGeometry();
+            const pPositions = new Float32Array(particleCount * 3);
+            for (let i = 0; i < particleCount; i++) {
+                const r = 0.85 + Math.random() * 0.45;
+                const theta = Math.random() * Math.PI * 2;
+                const phi = Math.acos(2 * Math.random() - 1);
+                pPositions[i * 3] = r * Math.sin(phi) * Math.cos(theta);
+                pPositions[i * 3 + 1] = r * Math.cos(phi);
+                pPositions[i * 3 + 2] = r * Math.sin(phi) * Math.sin(theta);
+            }
+            pGeo.setAttribute('position', new THREE.BufferAttribute(pPositions, 3));
+            const pMat = new THREE.PointsMaterial({
+                color: 0xfbbf24,
+                size: 0.045,
+                transparent: true,
+                opacity: 0.75
+            });
+            const particles = new THREE.Points(pGeo, pMat);
+            fetusGroup3D.add(particles);
+
+            // 8. OrbitControls untuk Rotasi 360° Penuh (Horizontal & Vertikal + Zoom)
+            if (typeof THREE.OrbitControls !== 'undefined') {
+                controls3D = new THREE.OrbitControls(camera3D, canvas);
+                controls3D.enableDamping = true;
+                controls3D.dampingFactor = 0.06;
+                controls3D.enablePan = false;
+                controls3D.minDistance = 2.6;
+                controls3D.maxDistance = 6.2;
+                controls3D.autoRotate = autoRotate3D;
+                controls3D.autoRotateSpeed = 1.6;
+            }
+
+            fetusGroup3D.rotation.y = -0.35;
+            updateFetus3DState();
+            currentFetusScale = targetFetusScale;
+            currentHeadScale = targetHeadScale;
+
+            // Loop Animasi dengan Transisi Skala Halus & Detak Sesuai BPM
+            const clock = new THREE.Clock();
+            function animate3D() {
+                requestAnimationFrame(animate3D);
+                const t = clock.getElapsedTime();
+
+                // Transisi halus skala perkembangan janin
+                currentFetusScale += (targetFetusScale - currentFetusScale) * 0.08;
+                currentHeadScale += (targetHeadScale - currentHeadScale) * 0.08;
+
+                if (fetusGroup3D) {
+                    fetusGroup3D.scale.set(currentFetusScale, currentFetusScale, currentFetusScale);
+                    fetusGroup3D.position.y = Math.sin(t * 1.5) * currentFloatAmp3D;
+                }
+
+                if (headGroup3D) {
+                    headGroup3D.scale.set(currentHeadScale, currentHeadScale, currentHeadScale);
+                }
+
+                // Animasi detak jantung 3D mengikuti HR (bpm)
+                if (heartMesh3D) {
+                    const freq = (currentHeartBpm3D / 60) * Math.PI;
+                    const beat = 1 + Math.pow(Math.max(0, Math.sin(t * freq)), 6) * 0.24;
+                    heartMesh3D.scale.set(beat, beat, beat);
+                }
+
+                if (controls3D) {
+                    controls3D.update();
+                } else if (autoRotate3D && fetusGroup3D) {
+                    fetusGroup3D.rotation.y += 0.008;
+                }
+
+                renderer3D.render(scene3D, camera3D);
+            }
+            animate3D();
+
+            // Responsif saat ukuran layar berubah
+            window.addEventListener('resize', () => {
+                if (!wrapper || !renderer3D || !camera3D) return;
+                const w = wrapper.clientWidth || 184;
+                const h = wrapper.clientHeight || 184;
+                camera3D.aspect = w / h;
+                camera3D.updateProjectionMatrix();
+                renderer3D.setSize(w, h);
+            });
+        }
+
+        function toggleAutoRotate() {
+            autoRotate3D = !autoRotate3D;
+            if (controls3D) {
+                controls3D.autoRotate = autoRotate3D;
+            }
+            const btn = document.getElementById('btn-toggle-rotate');
+            if (btn) {
+                btn.textContent = autoRotate3D ? '⏸ Jeda Putar' : '▶ Putar Otomatis';
+            }
+        }
+
+        function resetCamera3D() {
+            if (camera3D) {
+                camera3D.position.set(0, 0.25, 4.35);
+            }
+            if (controls3D) {
+                controls3D.target.set(0, 0, 0);
+                controls3D.update();
+            }
+            if (fetusGroup3D) {
+                fetusGroup3D.rotation.set(0, -0.35, 0);
+            }
+        }
+
+        // =========================================================================
+        // 1. KONFIGURASI UTAMA (TERHUBUNG KE GOOGLE APPS SCRIPT)
+        // =========================================================================
+        const GAS_WEB_APP_URL = 'https://script.google.com/macros/s/AKfycby8v29_CbsXGNPBz4f3EYW5Caa5y9jcTMtIMuXOqzupvlomQdCcohP9MbBoPgdshaVF/exec';
+        const DEFAULT_APP_WEB_URL = 'https://perkembangan-janin.netlify.app';
+        const STORAGE_CONTROLS_KEY = 'gisa_fetus_a1_controls_v1';
+        const STORAGE_GENDER_KEY = 'gisa_fetus_a1_gender_v1';
+        const STORAGE_PIN_KEY = 'gisa_fetus_a1_admin_pin_v1';
+        const DEFAULT_ADMIN_PIN = '123456';
+        const VALID_GENDERS = ['Belum Diketahui', 'Laki-laki', 'Perempuan'];
+
+        const PATIENT_NAME = 'Gisa';
+        const FETUS_LABEL = 'Fetus A/1 (Tunggal)';
+        const LMP_DATE_STR = '2026-08-08'; // HPHT: 2026-08-08
+        const EDD_LMP_STR = '2027-05-15';  // HPL utama: 2027-05-15
+        const EDD_CUA_STR = '2027-05-18';  // HPL estimasi CUA awal
+
+        // Data awal kontrol pertama sesuai hasil USG 2026-11-29 di RS Lira Medika
+        const INITIAL_CONTROL = {
+            id: '1',
+            date: '2026-11-29',
+            time: '16:29:06',
+            facility: 'RS Lira Medika',
+            admId: '291126-162851',
+            gaWeeks: 16,
+            gaDays: 1,
+            cuaText: '15w5d +/- 1w1d',
+            eddLmp: '2027-05-15',
+            eddCua: '2027-05-18',
+            efwGrams: 135.69,
+            efwMarginGrams: 24.42,
+            efwApproxOz: '5oz +/- 1oz',
+            efwGpPercent: '21.7%',
+            hrBpm: 142,
+            dopplerTimeSec: 0.846,
+            bpdCm: 3.20,
+            bpdMeta: 'Avg 16w0d (14w6d–17w1d)',
+            acCm: 9.36,
+            acMeta: 'Avg 15w4d (13w6d–17w1d)',
+            flCm: null,
+            gender: 'Belum Diketahui',
+            notes: 'Fetus A/1 (tunggal), kondisi baik'
+        };
+
+        // Estimasi ukuran / buah rata-rata mingguan untuk pendamping status harian
+        const WEEKLY_GROWTH_GUIDE = {
+            14: { item: 'buah lemon', emoji: '🍋', length: '8,7 cm', weight: '40–45 gram' },
+            15: { item: 'buah apel', emoji: '🍎', length: '10,1 cm', weight: '70–80 gram' },
+            16: { item: 'alpukat kecil', emoji: '🥑', length: '11,6 cm', weight: '100–140 gram' },
+            17: { item: 'buah pir', emoji: '🍐', length: '13,0 cm', weight: '140–180 gram' },
+            18: { item: 'ubi jalar', emoji: '🍠', length: '14,2 cm', weight: '190–240 gram' },
+            19: { item: 'buah mangga', emoji: '🥭', length: '15,3 cm', weight: '240–300 gram' },
+            20: { item: 'buah pisang', emoji: '🍌', length: '16,4 cm (CRL)', weight: '300–350 gram' },
+            21: { item: 'wortel besar', emoji: '🥕', length: '26,7 cm', weight: '360–420 gram' },
+            22: { item: 'pepaya kecil', emoji: '🍈', length: '27,8 cm', weight: '430–500 gram' },
+            23: { item: 'terong ungu', emoji: '🍆', length: '28,9 cm', weight: '500–580 gram' },
+            24: { item: 'tongkol jagung', emoji: '🌽', length: '30,0 cm', weight: '600–680 gram' },
+            25: { item: 'kembang kol', emoji: '🥦', length: '34,6 cm', weight: '660–780 gram' },
+            26: { item: 'selada bokor', emoji: '🥬', length: '35,6 cm', weight: '760–900 gram' },
+            27: { item: 'brokoli besar', emoji: '🥦', length: '36,6 cm', weight: '875–1.000 gram' },
+            28: { item: 'terong besar', emoji: '🍆', length: '37,6 cm', weight: '1.000–1.150 gram' },
+            29: { item: 'labu madu kecil', emoji: '🎃', length: '38,6 cm', weight: '1.150–1.300 gram' },
+            30: { item: 'kubis sedang', emoji: '🥬', length: '39,9 cm', weight: '1.300–1.500 gram' },
+            31: { item: 'kelapa hijau', emoji: '🥥', length: '41,1 cm', weight: '1.500–1.700 gram' },
+            32: { item: 'bengkuang besar', emoji: '🥔', length: '42,4 cm', weight: '1.700–1.950 gram' },
+            33: { item: 'buah nanas', emoji: '🍍', length: '43,7 cm', weight: '1.900–2.150 gram' },
+            34: { item: 'melon jingga', emoji: '🍈', length: '45,0 cm', weight: '2.150–2.400 gram' },
+            35: { item: 'melon madu', emoji: '🍈', length: '46,2 cm', weight: '2.400–2.650 gram' },
+            36: { item: 'pepaya matang', emoji: '🍈', length: '47,4 cm', weight: '2.600–2.900 gram' },
+            37: { item: 'labu musim dingin', emoji: '🎃', length: '48,6 cm', weight: '2.850–3.100 gram' },
+            38: { item: 'buah nangka muda', emoji: '🍈', length: '49,8 cm', weight: '3.000–3.300 gram' },
+            39: { item: 'semangka kecil', emoji: '🍉', length: '50,7 cm', weight: '3.200–3.500 gram' },
+            40: { item: 'semangka matang', emoji: '🍉', length: '51,2 cm', weight: '3.400–3.700 gram' }
+        };
+
+        // State Aplikasi
+        let controls = [];
+        let selectedControlId = INITIAL_CONTROL.id;
+        let currentMode = 'santai'; // 'santai' | 'medis'
+        let currentGender = 'Belum Diketahui'; // 'Belum Diketahui' | 'Laki-laki' | 'Perempuan'
+        let isAdminAuthenticated = false;
+        let activeAdminPin = '';
+
+        function normalizeGender(val) {
+            const raw = String(val || '').trim();
+            if (!raw) return 'Belum Diketahui';
+            const lower = raw.toLowerCase();
+            if (lower === 'laki-laki' || lower === 'laki laki' || lower === 'male' || lower === 'boy' || lower === 'putra') {
+                return 'Laki-laki';
+            }
+            if (lower === 'perempuan' || lower === 'female' || lower === 'girl' || lower === 'putri') {
+                return 'Perempuan';
+            }
+            return VALID_GENDERS.includes(raw) ? raw : 'Belum Diketahui';
+        }
+
+        function loadSavedGender() {
+            try {
+                const saved = localStorage.getItem(STORAGE_GENDER_KEY);
+                currentGender = normalizeGender(saved);
+            } catch (err) {
+                currentGender = 'Belum Diketahui';
+            }
+            syncGenderSelects();
+            renderGenderBadge();
+            updateFetus3DState();
+        }
+
+        function syncGenderSelects() {
+            const profileSelect = document.getElementById('profile-gender-select');
+            if (profileSelect) {
+                profileSelect.value = currentGender;
+            }
+        }
+
+        function renderGenderBadge() {
+            const badge = document.getElementById('gender-status-badge');
+            if (!badge) return;
+
+            let icon = '❓';
+            let styleClass = 'inline-flex items-center gap-1.5 text-xs font-semibold px-3 py-1 rounded-full bg-white/85 text-slate-700 border border-slate-200/70 shadow-2xs';
+
+            if (currentGender === 'Laki-laki') {
+                icon = '💙';
+                styleClass = 'inline-flex items-center gap-1.5 text-xs font-semibold px-3 py-1 rounded-full bg-sky-50 text-sky-800 border border-sky-200/80 shadow-2xs';
+            } else if (currentGender === 'Perempuan') {
+                icon = '💗';
+                styleClass = 'inline-flex items-center gap-1.5 text-xs font-semibold px-3 py-1 rounded-full bg-rose-50 text-rose-800 border border-rose-200/80 shadow-2xs';
+            }
+
+            badge.className = styleClass;
+            badge.innerHTML = `<span>${icon}</span><span>JK: ${currentGender}</span>`;
+        }
+
+        function updateProfileGender(newGender) {
+            if (!isAdminAuthenticated) {
+                syncGenderSelects();
+                openPinModal();
+                return;
+            }
+            currentGender = normalizeGender(newGender);
+            try {
+                localStorage.setItem(STORAGE_GENDER_KEY, currentGender);
+            } catch (err) {
+                console.warn('Gagal menyimpan jenis kelamin ke localStorage:', err);
+            }
+            syncGenderSelects();
+            renderGenderBadge();
+            renderSelectedControl();
+            updateFetus3DState();
+            showToast(`Jenis kelamin diperbarui menjadi: ${currentGender}.`);
+        }
+
+        // =========================================================================
+        // 2. UTILITAS TANGGAL & FORMAT ANGKA
+        // =========================================================================
+        const BULAN_ID = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des'];
+        const BULAN_PENUH_ID = ['Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', 'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember'];
+
+        function normalizeDateStr(val) {
+            if (!val) return '';
+            if (val instanceof Date && !isNaN(val)) {
+                const y = val.getFullYear();
+                const m = String(val.getMonth() + 1).padStart(2, '0');
+                const d = String(val.getDate()).padStart(2, '0');
+                return `${y}-${m}-${d}`;
+            }
+            const str = String(val).trim();
+            if (str.includes('T')) {
+                const dt = new Date(str);
+                if (!isNaN(dt)) {
+                    const y = dt.getFullYear();
+                    const m = String(dt.getMonth() + 1).padStart(2, '0');
+                    const d = String(dt.getDate()).padStart(2, '0');
+                    return `${y}-${m}-${d}`;
+                }
+            }
+            const match = str.match(/^(\d{4})-(\d{2})-(\d{2})/);
+            return match ? `${match[1]}-${match[2]}-${match[3]}` : str;
+        }
+
+        function parseLocalDate(yyyyMmDd) {
+            const clean = normalizeDateStr(yyyyMmDd);
+            const parts = clean.split('-').map(Number);
+            if (parts.length === 3 && !parts.some(isNaN)) {
+                return new Date(parts[0], parts[1] - 1, parts[2]);
+            }
+            return new Date();
+        }
+
+        function formatShortDateID(yyyyMmDd) {
+            const d = parseLocalDate(yyyyMmDd);
+            return `${d.getDate()} ${BULAN_ID[d.getMonth()]} ${d.getFullYear()}`;
+        }
+
+        function formatFullDateID(yyyyMmDd) {
+            const d = parseLocalDate(yyyyMmDd);
+            return `${d.getDate()} ${BULAN_PENUH_ID[d.getMonth()]} ${d.getFullYear()}`;
+        }
+
+        function formatNumberID(num, decimals = 2) {
+            if (num === null || num === undefined || num === '' || isNaN(Number(num))) return '-';
+            return Number(num).toLocaleString('id-ID', {
+                minimumFractionDigits: decimals,
+                maximumFractionDigits: decimals
+            });
+        }
+
+        function parseNullableFloat(val) {
+            if (val === null || val === undefined || val === '') return null;
+            const cleaned = String(val).replace(',', '.').trim();
+            const n = parseFloat(cleaned);
+            return isNaN(n) ? null : n;
+        }
+
+        function parseNullableInt(val) {
+            if (val === null || val === undefined || val === '') return null;
+            const n = parseInt(String(val).trim(), 10);
+            return isNaN(n) ? null : n;
+        }
+
+        function calculateGAFromLMP(targetDateObj) {
+            const lmp = parseLocalDate(LMP_DATE_STR);
+            const target = new Date(targetDateObj.getFullYear(), targetDateObj.getMonth(), targetDateObj.getDate());
+            const diffDays = Math.max(0, Math.floor((target - lmp) / (1000 * 60 * 60 * 24)));
+            return {
+                weeks: Math.floor(diffDays / 7),
+                days: diffDays % 7,
+                totalDays: diffDays
+            };
+        }
+
+        // =========================================================================
+        // 3. NORMALISASI DATA DARI GOOGLE SHEETS / LOCALSTORAGE
+        // =========================================================================
+        function mapRowToControl(row, indexFallback) {
+            const dateStr = normalizeDateStr(row.tanggal_periksa || row.date);
+            if (!dateStr) return null;
+
+            let gaWeeks = parseNullableInt(row.ga_minggu !== undefined ? row.ga_minggu : row.gaWeeks);
+            let gaDays = parseNullableInt(row.ga_hari !== undefined ? row.ga_hari : row.gaDays);
+
+            if (gaWeeks === null) {
+                const autoGA = calculateGAFromLMP(parseLocalDate(dateStr));
+                gaWeeks = autoGA.weeks;
+                gaDays = autoGA.days;
+            } else if (gaDays === null) {
+                gaDays = 0;
+            }
+
+            const isInitialMatch = dateStr === INITIAL_CONTROL.date && String(row.tempat_rs || row.facility || '').toLowerCase().includes('lira');
+
+            return {
+                id: String(row.id || row.id_kontrol || `ctrl-${indexFallback + 1}-${dateStr}`),
+                date: dateStr,
+                time: row.time || (isInitialMatch ? INITIAL_CONTROL.time : ''),
+                facility: String(row.tempat_rs || row.facility || 'Klinik / RS').trim(),
+                admId: row.admId || (isInitialMatch ? INITIAL_CONTROL.admId : ''),
+                gaWeeks: gaWeeks,
+                gaDays: gaDays,
+                cuaText: row.cua || row.cuaText || (isInitialMatch ? INITIAL_CONTROL.cuaText : ''),
+                eddLmp: normalizeDateStr(row.hpl || row.eddLmp) || EDD_LMP_STR,
+                eddCua: normalizeDateStr(row.eddCua) || EDD_CUA_STR,
+                efwGrams: parseNullableFloat(row.efw_gram !== undefined ? row.efw_gram : row.efwGrams),
+                efwMarginGrams: isInitialMatch ? INITIAL_CONTROL.efwMarginGrams : null,
+                efwApproxOz: isInitialMatch ? INITIAL_CONTROL.efwApproxOz : '',
+                efwGpPercent: isInitialMatch ? INITIAL_CONTROL.efwGpPercent : '',
+                hrBpm: parseNullableInt(row.hr_bpm !== undefined ? row.hr_bpm : row.hrBpm),
+                dopplerTimeSec: isInitialMatch ? INITIAL_CONTROL.dopplerTimeSec : null,
+                bpdCm: parseNullableFloat(row.bpd_cm !== undefined ? row.bpd_cm : row.bpdCm),
+                bpdMeta: isInitialMatch ? INITIAL_CONTROL.bpdMeta : '',
+                acCm: parseNullableFloat(row.ac_cm !== undefined ? row.ac_cm : row.acCm),
+                acMeta: isInitialMatch ? INITIAL_CONTROL.acMeta : '',
+                flCm: parseNullableFloat(row.fl_cm !== undefined ? row.fl_cm : row.flCm),
+                gender: row.jenis_kelamin || row.gender ? normalizeGender(row.jenis_kelamin || row.gender) : '',
+                notes: String(row.catatan || row.notes || '').trim()
+            };
+        }
+
+        function sortAndSetControls(list, preserveSelectionId = null) {
+            const validList = Array.isArray(list) && list.length > 0 ? list.slice() : [INITIAL_CONTROL];
+            validList.sort((a, b) => a.date.localeCompare(b.date));
+            controls = validList;
+
+            try {
+                localStorage.setItem(STORAGE_CONTROLS_KEY, JSON.stringify(controls));
+            } catch (err) {
+                console.warn('Tidak dapat menyimpan cache ke localStorage:', err);
+            }
+
+            if (preserveSelectionId && controls.some(c => String(c.id) === String(preserveSelectionId))) {
+                selectedControlId = preserveSelectionId;
+            } else {
+                selectedControlId = controls[controls.length - 1].id;
+            }
+            updateFetus3DState();
+        }
+
+        function loadFallbackControls() {
+            try {
+                const cachedRaw = localStorage.getItem(STORAGE_CONTROLS_KEY);
+                if (cachedRaw) {
+                    const parsed = JSON.parse(cachedRaw);
+                    if (Array.isArray(parsed) && parsed.length > 0) {
+                        const mapped = parsed.map((item, idx) => mapRowToControl(item, idx)).filter(Boolean);
+                        if (mapped.length > 0) {
+                            sortAndSetControls(mapped);
+                            return;
+                        }
+                    }
+                }
+            } catch (err) {
+                console.warn('Gagal memuat cache lokal:', err);
+            }
+            sortAndSetControls([INITIAL_CONTROL]);
+        }
+
+        // =========================================================================
+        // 4. SINKRONISASI DENGAN GOOGLE APPS SCRIPT (GET & POST)
+        // =========================================================================
+        async function refreshFromSheet(showFeedback = false) {
+            const icon = document.getElementById('refresh-icon');
+            const label = document.getElementById('refresh-btn-text');
+            const badge = document.getElementById('sync-status-badge');
+
+            if (icon) icon.classList.add('animate-spin');
+            if (label) label.textContent = 'Memuat...';
+
+            try {
+                const response = await fetch(GAS_WEB_APP_URL, {
+                    method: 'GET',
+                    redirect: 'follow'
+                });
+
+                if (!response.ok) {
+                    throw new Error(`HTTP ${response.status}`);
+                }
+
+                const result = await response.json();
+                if (!result || result.ok === false) {
+                    throw new Error(result && result.error ? result.error : 'Respons tidak valid');
+                }
+
+                const rawRows = Array.isArray(result.data) ? result.data : (Array.isArray(result) ? result : []);
+                if (rawRows.length > 0) {
+                    const mapped = rawRows.map((row, idx) => mapRowToControl(row, idx)).filter(Boolean);
+                    if (mapped.length > 0) {
+                        const latestWithGender = [...mapped].reverse().find(item => item.gender && item.gender !== 'Belum Diketahui');
+                        const savedGenderRaw = localStorage.getItem(STORAGE_GENDER_KEY);
+                        if (!savedGenderRaw && latestWithGender) {
+                            currentGender = normalizeGender(latestWithGender.gender);
+                            localStorage.setItem(STORAGE_GENDER_KEY, currentGender);
+                            syncGenderSelects();
+                            renderGenderBadge();
+                        }
+                        sortAndSetControls(mapped, selectedControlId);
+                    } else {
+                        sortAndSetControls([INITIAL_CONTROL], selectedControlId);
+                    }
+                } else {
+                    sortAndSetControls([INITIAL_CONTROL], selectedControlId);
+                }
+
+                if (badge) {
+                    badge.textContent = 'Sheet Tersinkron';
+                    badge.className = 'hidden sm:inline-flex items-center gap-1 text-[11px] font-medium px-2 py-0.5 rounded-full bg-teal-50 text-teal-700 border border-teal-100';
+                }
+
+                renderSelectedControl();
+                renderTimeline();
+                updateFetus3DState();
+
+                if (showFeedback) {
+                    showToast('Data riwayat kontrol berhasil disegarkan dari Google Sheets.');
+                }
+            } catch (err) {
+                console.warn('Fetch ke Google Apps Script menggunakan data lokal/awal:', err);
+                if (badge) {
+                    badge.textContent = 'Cache Lokal';
+                    badge.className = 'hidden sm:inline-flex items-center gap-1 text-[11px] font-medium px-2 py-0.5 rounded-full bg-amber-50 text-amber-800 border border-amber-200/70';
+                }
+                if (showFeedback) {
+                    showToast('Menampilkan data tersimpan lokal (cek izin akses Web App Google Sheets jika perlu).');
+                }
+            } finally {
+                if (icon) icon.classList.remove('animate-spin');
+                if (label) label.textContent = 'Segarkan';
+            }
+        }
+
+        // =========================================================================
+        // 5. RENDER STATUS OTOMATIS HARI INI & KARTU BIODATA USG
+        // =========================================================================
+        function renderLiveStatus() {
+            const now = new Date();
+            const todayStr = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
+            document.getElementById('today-date-badge').textContent = `Hari ini: ${formatShortDateID(todayStr)}`;
+
+            const liveGA = calculateGAFromLMP(now);
+            document.getElementById('live-ga-text').textContent = `${liveGA.weeks} Minggu ${liveGA.days} Hari`;
+
+            // Hitung mundur menuju HPL utama (2027-05-15)
+            const edd = parseLocalDate(EDD_LMP_STR);
+            const todayMidnight = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+            const daysRemaining = Math.ceil((edd - todayMidnight) / (1000 * 60 * 60 * 24));
+
+            const countdownEl = document.getElementById('live-countdown-text');
+            if (daysRemaining > 0) {
+                const wRem = Math.floor(daysRemaining / 7);
+                const dRem = daysRemaining % 7;
+                countdownEl.innerHTML = `<strong class="text-slate-800">${daysRemaining} hari lagi</strong> (${wRem}m ${dRem}h) menuju HPL 15 Mei 2027 • HPHT 8 Agu 2026`;
+            } else if (daysRemaining === 0) {
+                countdownEl.innerHTML = `<strong class="text-teal-700">Hari ini adalah HPL utama (15 Mei 2027)!</strong>`;
+            } else {
+                countdownEl.textContent = `HPL utama 15 Mei 2027 telah lewat ${Math.abs(daysRemaining)} hari`;
+            }
+
+            // Trimester & progress bar 40 minggu (280 hari)
+            let trimester = 'Trimester 1';
+            if (liveGA.weeks >= 14 && liveGA.weeks < 28) trimester = 'Trimester 2';
+            else if (liveGA.weeks >= 28) trimester = 'Trimester 3';
+
+            const pct = Math.min(100, Math.max(2, Math.round((liveGA.totalDays / 280) * 100)));
+            document.getElementById('trimester-label').textContent = trimester;
+            document.getElementById('progress-percent').textContent = `${pct}% menuju 40 minggu`;
+            document.getElementById('pregnancy-progress-bar').style.width = `${pct}%`;
+
+            // Estimasi ukuran / buah mingguan
+            const clampedWeek = Math.min(40, Math.max(14, liveGA.weeks));
+            const guide = WEEKLY_GROWTH_GUIDE[clampedWeek] || WEEKLY_GROWTH_GUIDE[16];
+            document.getElementById('fruit-emoji').textContent = guide.emoji;
+            document.getElementById('weekly-estimate-desc').innerHTML =
+                `Pada minggu ke-${liveGA.weeks}, janin rata-rata seukuran <strong class="text-slate-800">${guide.item}</strong> (±${guide.length}) dengan estimasi berat <strong class="text-slate-800">${guide.weight}</strong>.`;
+
+            updateFetus3DState();
+        }
+
+        function renderSelectedControl() {
+            const idx = controls.findIndex(c => String(c.id) === String(selectedControlId));
+            const ctrl = idx !== -1 ? controls[idx] : controls[controls.length - 1];
+            const prevCtrl = idx > 0 ? controls[idx - 1] : null;
+            const isLatest = idx === controls.length - 1;
+
+            document.getElementById('selected-control-badge').textContent =
+                `Kontrol #${idx + 1}${isLatest ? ' • Terbaru' : ''}`;
+            document.getElementById('selected-date-text').textContent = formatFullDateID(ctrl.date);
+            document.getElementById('selected-facility-text').textContent =
+                `${ctrl.facility || 'Klinik / RS'} • ${FETUS_LABEL}`;
+
+            // 1. Usia saat USG
+            document.getElementById('card-ga-value').textContent = currentMode === 'santai'
+                ? `${ctrl.gaWeeks} Minggu ${ctrl.gaDays} Hari`
+                : `${ctrl.gaWeeks}w${ctrl.gaDays}d`;
+
+            document.getElementById('card-ga-sub').textContent = ctrl.cuaText
+                ? (currentMode === 'santai' ? `Ukuran USG: ~${ctrl.cuaText.split(' ')[0]}` : `CUA: ${ctrl.cuaText}`)
+                : `Tanggal periksa: ${formatShortDateID(ctrl.date)}`;
+
+            // 2. HPL Utama
+            document.getElementById('card-edd-value').textContent = formatFullDateID(ctrl.eddLmp || EDD_LMP_STR);
+            document.getElementById('card-edd-sub').textContent = currentMode === 'santai'
+                ? 'HPHT: 8 Agustus 2026'
+                : `EDD(LMP): 15/05/2027 • EDD(CUA): 18/05/2027`;
+
+            // 3. Berat Janin (EFW) + Selisih Pertumbuhan
+            const efwValEl = document.getElementById('card-efw-value');
+            const efwDeltaEl = document.getElementById('card-efw-delta');
+
+            if (ctrl.efwGrams !== null && ctrl.efwGrams !== undefined) {
+                efwValEl.textContent = currentMode === 'santai'
+                    ? `± ${formatNumberID(ctrl.efwGrams, 2)} gram`
+                    : `${formatNumberID(ctrl.efwGrams, 2)} g`;
+
+                if (prevCtrl && prevCtrl.efwGrams !== null && prevCtrl.efwGrams !== undefined) {
+                    const diffG = Number(ctrl.efwGrams) - Number(prevCtrl.efwGrams);
+                    const sign = diffG >= 0 ? '+' : '';
+                    efwDeltaEl.innerHTML = `<span class="inline-block px-2 py-0.5 rounded-md bg-emerald-100/85 text-emerald-800 font-semibold text-[11px]">${sign}${formatNumberID(diffG, 1)} g dari kontrol #${idx}</span>`;
+                } else if (ctrl.efwMarginGrams) {
+                    efwDeltaEl.innerHTML = `<p class="text-xs text-slate-500">${currentMode === 'santai' ? 'Sekitar 5 oz' : `±${formatNumberID(ctrl.efwMarginGrams, 2)}g (${ctrl.efwApproxOz})`}</p>`;
+                } else {
+                    efwDeltaEl.innerHTML = `<p class="text-xs text-slate-500">Perkiraan berat saat USG</p>`;
+                }
+            } else {
+                efwValEl.textContent = '-';
+                efwDeltaEl.innerHTML = `<p class="text-xs text-slate-400">Belum tercatat</p>`;
+            }
+
+            // 4. Detak Jantung (HR)
+            const hrValEl = document.getElementById('card-hr-value');
+            const hrSubEl = document.getElementById('card-hr-sub');
+            if (ctrl.hrBpm !== null && ctrl.hrBpm !== undefined) {
+                hrValEl.textContent = `${ctrl.hrBpm} bpm`;
+                hrSubEl.textContent = (currentMode === 'medis' && ctrl.dopplerTimeSec)
+                    ? `Cycle time: ${ctrl.dopplerTimeSec} s`
+                    : 'Denyut jantung terukur';
+            } else {
+                hrValEl.textContent = '-';
+                hrSubEl.textContent = 'Belum tercatat';
+            }
+
+            renderBiometryAndGrowth(ctrl, prevCtrl, idx);
+
+            // Catatan
+            const notesBox = document.getElementById('notes-box');
+            const notesText = document.getElementById('selected-notes-text');
+            if (ctrl.notes) {
+                notesBox.classList.remove('hidden');
+                notesText.textContent = ctrl.notes;
+            } else {
+                notesBox.classList.add('hidden');
+            }
+        }
+
+        function renderBiometryAndGrowth(ctrl, prevCtrl, idx) {
+            const listEl = document.getElementById('biometry-details-list');
+            const titleEl = document.getElementById('detail-section-title').querySelector('span:last-child');
+            titleEl.textContent = currentMode === 'santai'
+                ? 'Rincian Biometri & Pertumbuhan'
+                : 'Parameter Biometri & Selisih Antar Kontrol';
+
+            const rows = [];
+
+            if (prevCtrl) {
+                const daysDiff = Math.max(1, Math.round((parseLocalDate(ctrl.date) - parseLocalDate(prevCtrl.date)) / (1000 * 60 * 60 * 24)));
+                let growthSummary = `Jarak ${daysDiff} hari dari kontrol #${idx}`;
+                if (ctrl.efwGrams !== null && prevCtrl.efwGrams !== null) {
+                    const gDiff = Number(ctrl.efwGrams) - Number(prevCtrl.efwGrams);
+                    growthSummary += ` • Berat ${gDiff >= 0 ? '+' : ''}${formatNumberID(gDiff, 1)} g`;
+                }
+                rows.push({
+                    label: currentMode === 'santai' ? 'Perubahan dari Kontrol Sebelumnya' : 'Interval & Delta Antar Kontrol',
+                    value: growthSummary
+                });
+            }
+
+            if (ctrl.cuaText) {
+                rows.push({
+                    label: currentMode === 'santai' ? 'Perkiraan Usia dari Ukuran USG' : 'CUA (Composite Ultrasound Age)',
+                    value: ctrl.cuaText
+                });
+            }
+
+            if (ctrl.bpdCm !== null && ctrl.bpdCm !== undefined) {
+                rows.push({
+                    label: currentMode === 'santai' ? 'Diameter Kepala (BPD)' : 'BPD (Biparietal Diameter)',
+                    value: currentMode === 'medis' && ctrl.bpdMeta
+                        ? `${formatNumberID(ctrl.bpdCm, 2)} cm (${ctrl.bpdMeta})`
+                        : `${formatNumberID(ctrl.bpdCm, 2)} cm`
+                });
+            }
+
+            if (ctrl.acCm !== null && ctrl.acCm !== undefined) {
+                rows.push({
+                    label: currentMode === 'santai' ? 'Lingkar Perut (AC)' : 'AC (Abdominal Circumference)',
+                    value: currentMode === 'medis' && ctrl.acMeta
+                        ? `${formatNumberID(ctrl.acCm, 2)} cm (${ctrl.acMeta})`
+                        : `${formatNumberID(ctrl.acCm, 2)} cm`
+                });
+            }
+
+            if (ctrl.flCm !== null && ctrl.flCm !== undefined) {
+                rows.push({
+                    label: currentMode === 'santai' ? 'Panjang Tulang Paha (FL)' : 'FL (Femur Length)',
+                    value: `${formatNumberID(ctrl.flCm, 2)} cm`
+                });
+            }
+
+            rows.push({
+                label: currentMode === 'santai' ? 'Jenis Kelamin' : 'Fetal Sex',
+                value: currentGender
+            });
+
+            rows.push({
+                label: currentMode === 'santai' ? 'Status Janin' : 'Fetus Count',
+                value: currentMode === 'santai' ? 'Tunggal (1 Janin)' : 'Fetus A/1 (Single)'
+            });
+
+            if (currentMode === 'medis' && ctrl.admId) {
+                rows.push({
+                    label: 'ADM / Waktu Rekam',
+                    value: `${ctrl.admId}${ctrl.time ? ' • ' + ctrl.time : ''}`
+                });
+            }
+
+            listEl.innerHTML = rows.map(r => `
+                <div class="py-2.5 flex flex-col sm:flex-row sm:justify-between gap-0.5">
+                    <dt class="text-slate-500">${r.label}</dt>
+                    <dd class="font-semibold text-slate-800 sm:text-right ${currentMode === 'medis' ? 'font-mono text-xs' : ''}">${r.value}</dd>
+                </div>
+            `).join('');
+        }
+
+        function renderTimeline() {
+            const container = document.getElementById('controls-timeline');
+            document.getElementById('total-controls-badge').textContent =
+                `${controls.length} Kontrol`;
+
+            container.innerHTML = controls.map((ctrl, idx) => {
+                const isSelected = String(ctrl.id) === String(selectedControlId);
+                const isLatest = idx === controls.length - 1;
+                const prevCtrl = idx > 0 ? controls[idx - 1] : null;
+
+                let weightDeltaBadge = '';
+                if (prevCtrl && ctrl.efwGrams !== null && prevCtrl.efwGrams !== null) {
+                    const diff = Number(ctrl.efwGrams) - Number(prevCtrl.efwGrams);
+                    weightDeltaBadge = ` • <span class="text-emerald-700 font-semibold">${diff >= 0 ? '+' : ''}${formatNumberID(diff, 1)} g</span>`;
+                }
+
+                return `
+                    <div onclick="selectControl('${String(ctrl.id).replace(/'/g, "\\'")}')" class="rounded-2xl p-3.5 sm:p-4 border transition-all duration-200 cursor-pointer flex items-center justify-between gap-3 ${
+                        isSelected
+                            ? 'bg-teal-50/80 border-teal-400 shadow-2xs'
+                            : 'bg-slate-50/70 hover:bg-slate-100/80 border-slate-200/70'
+                    }">
+                        <div class="flex items-center gap-3 min-w-0">
+                            <div class="w-9 h-9 rounded-xl flex items-center justify-center font-display font-bold text-xs shrink-0 ${
+                                isSelected ? 'bg-teal-700 text-white' : 'bg-white text-slate-700 border border-slate-200'
+                            }">
+                                #${idx + 1}
+                            </div>
+                            <div class="min-w-0">
+                                <div class="flex flex-wrap items-center gap-1.5">
+                                    <span class="font-bold text-xs sm:text-sm text-slate-800">${formatFullDateID(ctrl.date)}</span>
+                                    ${isLatest ? '<span class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-teal-100 text-teal-800">Terbaru</span>' : ''}
+                                </div>
+                                <p class="text-xs text-slate-500 truncate mt-0.5">
+                                    GA: <strong>${ctrl.gaWeeks}m ${ctrl.gaDays}h</strong>
+                                    ${ctrl.efwGrams !== null ? ` • EFW: <strong>${formatNumberID(ctrl.efwGrams, 1)} g</strong>` : ''}
+                                    ${weightDeltaBadge}
+                                    ${ctrl.hrBpm !== null ? ` • HR: <strong>${ctrl.hrBpm} bpm</strong>` : ''}
+                                </p>
+                            </div>
+                        </div>
+                        <span class="text-xs font-semibold shrink-0 ${isSelected ? 'text-teal-700' : 'text-slate-400'}">
+                            ${isSelected ? 'Dipilih' : 'Buka →'}
+                        </span>
+                    </div>
+                `;
+            }).join('');
+        }
+
+        function selectControl(id) {
+            selectedControlId = id;
+            renderSelectedControl();
+            renderTimeline();
+            updateFetus3DState();
+        }
+
+        function setMode(mode) {
+            currentMode = mode;
+            const btnSantai = document.getElementById('btn-santai');
+            const btnMedis = document.getElementById('btn-medis');
+
+            if (mode === 'santai') {
+                btnSantai.className = 'px-3.5 py-1.5 rounded-xl text-xs font-semibold transition-all duration-200 bg-white text-teal-800 shadow-2xs cursor-pointer';
+                btnMedis.className = 'px-3.5 py-1.5 rounded-xl text-xs font-semibold transition-all duration-200 text-slate-600 hover:text-slate-800 cursor-pointer';
+            } else {
+                btnMedis.className = 'px-3.5 py-1.5 rounded-xl text-xs font-semibold transition-all duration-200 bg-white text-teal-800 shadow-2xs cursor-pointer';
+                btnSantai.className = 'px-3.5 py-1.5 rounded-xl text-xs font-semibold transition-all duration-200 text-slate-600 hover:text-slate-800 cursor-pointer';
+            }
+            renderSelectedControl();
+        }
+
+        // =========================================================================
+        // 6. MODE PUBLIK & ADMIN PIN + TAMBAH KONTROL VIA POST KE APPS SCRIPT
+        // =========================================================================
+        function updateAdminUI() {
+            const dot = document.getElementById('role-indicator-dot');
+            const roleText = document.getElementById('role-indicator-text');
+            const adminBtn = document.getElementById('btn-admin-toggle');
+            const openAddBtn = document.getElementById('btn-open-add-modal');
+            const profilePanel = document.getElementById('admin-profile-panel');
+            const grid = document.getElementById('action-buttons-grid');
+
+            if (isAdminAuthenticated) {
+                dot.className = 'w-2.5 h-2.5 rounded-full bg-emerald-500 shrink-0';
+                roleText.textContent = 'Mode Admin Aktif';
+                adminBtn.textContent = 'Keluar Admin';
+                adminBtn.className = 'px-3.5 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-900 text-white text-xs font-semibold transition-colors cursor-pointer';
+                openAddBtn.classList.remove('hidden');
+                openAddBtn.classList.add('flex');
+                if (profilePanel) profilePanel.classList.remove('hidden');
+                grid.className = 'grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1';
+                syncGenderSelects();
+            } else {
+                dot.className = 'w-2.5 h-2.5 rounded-full bg-slate-400 shrink-0';
+                roleText.textContent = 'Mode Publik (Lihat Saja)';
+                adminBtn.textContent = 'Masuk Admin';
+                adminBtn.className = 'px-3.5 py-1.5 rounded-xl bg-teal-700 hover:bg-teal-800 text-white text-xs font-semibold shadow-2xs transition-colors cursor-pointer';
+                openAddBtn.classList.add('hidden');
+                openAddBtn.classList.remove('flex');
+                if (profilePanel) profilePanel.classList.add('hidden');
+                grid.className = 'grid grid-cols-1 gap-3 pt-1';
+            }
+        }
+
+        function handleAdminButton() {
+            if (isAdminAuthenticated) {
+                isAdminAuthenticated = false;
+                activeAdminPin = '';
+                updateAdminUI();
+                showToast('Keluar dari Mode Admin. Kembali ke Mode Publik.');
+                return;
+            }
+            openPinModal();
+        }
+
+        function openPinModal() {
+            document.getElementById('admin-pin-input').value = '';
+            document.getElementById('pin-error-msg').classList.add('hidden');
+            const modal = document.getElementById('pin-modal');
+            modal.classList.remove('hidden');
+            modal.classList.add('flex');
+            setTimeout(() => document.getElementById('admin-pin-input').focus(), 50);
+        }
+
+        function closePinModal() {
+            const modal = document.getElementById('pin-modal');
+            modal.classList.add('hidden');
+            modal.classList.remove('flex');
+        }
+
+        function submitAdminPin(event) {
+            event.preventDefault();
+            const enteredPin = document.getElementById('admin-pin-input').value.trim();
+            const savedCustomPin = localStorage.getItem(STORAGE_PIN_KEY) || DEFAULT_ADMIN_PIN;
+
+            if (!enteredPin) return;
+
+            if (enteredPin === savedCustomPin || enteredPin === DEFAULT_ADMIN_PIN) {
+                isAdminAuthenticated = true;
+                activeAdminPin = enteredPin;
+                closePinModal();
+                updateAdminUI();
+                showToast('Mode Admin aktif. Anda dapat menambah hasil kontrol USG.');
+            } else {
+                document.getElementById('pin-error-msg').classList.remove('hidden');
+            }
+        }
+
+        function openAddModal() {
+            if (!isAdminAuthenticated) {
+                openPinModal();
+                return;
+            }
+            document.getElementById('usg-form').reset();
+            const now = new Date();
+            const todayStr = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
+            document.getElementById('input-date').value = todayStr;
+            document.getElementById('input-facility').value = 'RS Lira Medika';
+
+            const modal = document.getElementById('add-modal');
+            modal.classList.remove('hidden');
+            modal.classList.add('flex');
+        }
+
+        function closeAddModal() {
+            const modal = document.getElementById('add-modal');
+            modal.classList.add('hidden');
+            modal.classList.remove('flex');
+        }
+
+        async function saveNewControl(event) {
+            event.preventDefault();
+            if (!isAdminAuthenticated) {
+                closeAddModal();
+                openPinModal();
+                return;
+            }
+
+            const dateVal = normalizeDateStr(document.getElementById('input-date').value);
+            if (!dateVal) return;
+
+            const submitBtn = document.getElementById('btn-submit-control');
+            submitBtn.disabled = true;
+            submitBtn.textContent = 'Menyimpan...';
+
+            const facilityVal = document.getElementById('input-facility').value.trim() || 'RS Lira Medika';
+            const gaWeeksRaw = parseNullableInt(document.getElementById('input-ga-weeks').value);
+            const gaDaysRaw = parseNullableInt(document.getElementById('input-ga-days').value);
+
+            let gaWeeks, gaDays;
+            if (gaWeeksRaw !== null) {
+                gaWeeks = gaWeeksRaw;
+                gaDays = gaDaysRaw !== null ? gaDaysRaw : 0;
+            } else {
+                const autoGA = calculateGAFromLMP(parseLocalDate(dateVal));
+                gaWeeks = autoGA.weeks;
+                gaDays = autoGA.days;
+            }
+
+            const efwVal = parseNullableFloat(document.getElementById('input-efw').value);
+            const hrVal = parseNullableInt(document.getElementById('input-hr').value);
+            const bpdVal = parseNullableFloat(document.getElementById('input-bpd').value);
+            const acVal = parseNullableFloat(document.getElementById('input-ac').value);
+            const flVal = parseNullableFloat(document.getElementById('input-fl').value);
+            const genderInputRaw = document.getElementById('input-gender').value;
+            if (genderInputRaw) {
+                currentGender = normalizeGender(genderInputRaw);
+                try {
+                    localStorage.setItem(STORAGE_GENDER_KEY, currentGender);
+                } catch (err) {
+                    console.warn('Gagal menyimpan jenis kelamin:', err);
+                }
+                syncGenderSelects();
+                renderGenderBadge();
+                updateFetus3DState();
+            }
+            const notesVal = document.getElementById('input-notes').value.trim() || 'Fetus A/1 (tunggal)';
+
+            const sheetRecord = {
+                tanggal_periksa: dateVal,
+                tempat_rs: facilityVal,
+                ga_minggu: gaWeeks,
+                ga_hari: gaDays,
+                cua: '',
+                hpl: EDD_LMP_STR,
+                efw_gram: efwVal !== null ? efwVal : '',
+                hr_bpm: hrVal !== null ? hrVal : '',
+                bpd_cm: bpdVal !== null ? bpdVal : '',
+                ac_cm: acVal !== null ? acVal : '',
+                fl_cm: flVal !== null ? flVal : '',
+                jenis_kelamin: currentGender,
+                catatan: notesVal
+            };
+
+            const localControl = {
+                id: 'ctrl-' + Date.now(),
+                date: dateVal,
+                facility: facilityVal,
+                gaWeeks: gaWeeks,
+                gaDays: gaDays,
+                cuaText: '',
+                eddLmp: EDD_LMP_STR,
+                eddCua: EDD_CUA_STR,
+                efwGrams: efwVal,
+                hrBpm: hrVal,
+                bpdCm: bpdVal,
+                acCm: acVal,
+                flCm: flVal,
+                gender: currentGender,
+                notes: notesVal
+            };
+
+            try {
+                const response = await fetch(GAS_WEB_APP_URL, {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'text/plain;charset=utf-8'
+                    },
+                    body: JSON.stringify({
+                        pin: activeAdminPin,
+                        record: sheetRecord
+                    }),
+                    redirect: 'follow'
+                });
+
+                const result = await response.json();
+                if (result && result.ok === false) {
+                    if (String(result.error || '').toLowerCase().includes('pin')) {
+                        isAdminAuthenticated = false;
+                        activeAdminPin = '';
+                        updateAdminUI();
+                        closeAddModal();
+                        openPinModal();
+                        document.getElementById('pin-error-msg').classList.remove('hidden');
+                        return;
+                    }
+                    throw new Error(result.error || 'Gagal menyimpan ke Google Sheets');
+                }
+
+                await refreshFromSheet(false);
+                closeAddModal();
+                showToast('Hasil kontrol USG berhasil dikirim & tersimpan di Google Sheets!');
+            } catch (err) {
+                console.warn('POST ke Google Apps Script gagal/tertunda, simpan ke lokal:', err);
+                controls.push(localControl);
+                sortAndSetControls(controls, localControl.id);
+                renderSelectedControl();
+                renderTimeline();
+                updateFetus3DState();
+                closeAddModal();
+                showToast('Tersimpan di perangkat lokal (cek koneksi/izin POST Google Apps Script).');
+            } finally {
+                submitBtn.disabled = false;
+                submitBtn.textContent = 'Simpan ke Sheet';
+            }
+        }
+
+        // =========================================================================
+        // 7. PREVIEW STATUS WHATSAPP, SALIN & TOAST
+        // =========================================================================
+        function getAppWebUrl() {
+            try {
+                const href = window.location && window.location.href ? String(window.location.href) : '';
+                if (href.startsWith('http://') || href.startsWith('https://')) {
+                    return href.split('#')[0];
+                }
+            } catch (_) {}
+            return DEFAULT_APP_WEB_URL;
+        }
+
+        function extractFirstUrl(text) {
+            const match = String(text || '').match(/https?:\/\/[^\s]+/i);
+            return match ? match[0] : '';
+        }
+
+        function buildDefaultWaSummaryText() {
+            const idx = controls.findIndex(c => String(c.id) === String(selectedControlId));
+            const ctrl = idx !== -1 ? controls[idx] : controls[controls.length - 1];
+            const prevCtrl = idx > 0 ? controls[idx - 1] : null;
+            const liveGA = calculateGAFromLMP(new Date());
+            const appUrl = getAppWebUrl();
+
+            const lines = [
+                `👶 *UPDATE BIODATA JANIN — BUNDA ${PATIENT_NAME.toUpperCase()}*`,
+                `• Status Janin: ${FETUS_LABEL}`,
+                `• Jenis Kelamin: ${currentGender}`,
+                `• Usia Kehamilan Hari Ini: ${liveGA.weeks} minggu ${liveGA.days} hari`,
+                `• HPL Utama: ${formatFullDateID(EDD_LMP_STR)}`,
+                `• Hasil USG Terakhir (${formatShortDateID(ctrl.date)} — ${ctrl.facility}): GA ${ctrl.gaWeeks}m ${ctrl.gaDays}h`
+            ];
+
+            if (ctrl.efwGrams !== null && ctrl.efwGrams !== undefined) {
+                let deltaLine = '';
+                if (prevCtrl && prevCtrl.efwGrams !== null && prevCtrl.efwGrams !== undefined) {
+                    const diff = Number(ctrl.efwGrams) - Number(prevCtrl.efwGrams);
+                    deltaLine = ` (${diff >= 0 ? '+' : ''}${formatNumberID(diff, 1)} g dari kontrol #${idx})`;
+                }
+                lines.push(`• Perkiraan Berat Janin: ± ${formatNumberID(ctrl.efwGrams, 2)} gram${deltaLine}`);
+            }
+            if (ctrl.hrBpm !== null && ctrl.hrBpm !== undefined) {
+                lines.push(`• Detak Jantung: ${ctrl.hrBpm} bpm`);
+            }
+            if (ctrl.bpdCm !== null && ctrl.bpdCm !== undefined) {
+                lines.push(`• Diameter Kepala (BPD): ${formatNumberID(ctrl.bpdCm, 2)} cm`);
+            }
+            if (ctrl.acCm !== null && ctrl.acCm !== undefined) {
+                lines.push(`• Lingkar Perut (AC): ${formatNumberID(ctrl.acCm, 2)} cm`);
+            }
+            if (ctrl.flCm !== null && ctrl.flCm !== undefined) {
+                lines.push(`• Panjang Tulang Paha (FL): ${formatNumberID(ctrl.flCm, 2)} cm`);
+            }
+            if (ctrl.notes) {
+                lines.push(`• Catatan: ${ctrl.notes}`);
+            }
+            lines.push(``);
+            lines.push(`🌐 Pantau perkembangan lengkap di web:`);
+            lines.push(appUrl);
+
+            return lines.join('\n');
+        }
+
+        function openWaPreviewModal() {
+            const generatedText = buildDefaultWaSummaryText();
+            const textarea = document.getElementById('wa-editable-textarea');
+            textarea.value = generatedText;
+            syncWaVisualPreview();
+
+            const now = new Date();
+            const hh = String(now.getHours()).padStart(2, '0');
+            const mm = String(now.getMinutes()).padStart(2, '0');
+            document.getElementById('wa-preview-time').textContent = `Pukul ${hh}:${mm}`;
+
+            const modal = document.getElementById('wa-preview-modal');
+            modal.classList.remove('hidden');
+            modal.classList.add('flex');
+        }
+
+        function closeWaPreviewModal() {
+            const modal = document.getElementById('wa-preview-modal');
+            modal.classList.add('hidden');
+            modal.classList.remove('flex');
+        }
+
+        function resetWaPreviewText() {
+            const textarea = document.getElementById('wa-editable-textarea');
+            textarea.value = buildDefaultWaSummaryText();
+            syncWaVisualPreview();
+            showToast('Teks preview dikembalikan ke format otomatis.');
+        }
+
+        function syncWaVisualPreview() {
+            const textarea = document.getElementById('wa-editable-textarea');
+            const previewBox = document.getElementById('wa-visual-preview-box');
+            const waLink = document.getElementById('btn-open-whatsapp-link');
+            const linkCard = document.getElementById('wa-link-preview-card');
+            const linkUrlEl = document.getElementById('wa-preview-site-url');
+            const currentText = textarea.value;
+
+            previewBox.textContent = currentText || '(Teks status kosong)';
+            waLink.href = `https://wa.me/?text=${encodeURIComponent(currentText)}`;
+
+            const detectedUrl = extractFirstUrl(currentText) || getAppWebUrl();
+            if (linkCard) linkCard.href = detectedUrl;
+            if (linkUrlEl) linkUrlEl.textContent = detectedUrl;
+        }
+
+        async function copyTextToClipboard(text, successMessage) {
+            if (navigator.clipboard && window.isSecureContext) {
+                try {
+                    await navigator.clipboard.writeText(text);
+                    showToast(successMessage);
+                    return true;
+                } catch (_) {}
+            }
+
+            const buffer = document.getElementById('summary-buffer');
+            buffer.value = text;
+            buffer.select();
+            buffer.setSelectionRange(0, 99999);
+
+            try {
+                const ok = document.execCommand('copy');
+                if (ok) {
+                    showToast(successMessage);
+                    return true;
+                }
+                showToast('Tidak dapat menyalin otomatis di perangkat ini.');
+                return false;
+            } catch (err) {
+                console.error('Gagal menyalin teks:', err);
+                showToast('Tidak dapat menyalin otomatis di perangkat ini.');
+                return false;
+            }
+        }
+
+        function copyEditedWaText() {
+            const text = document.getElementById('wa-editable-textarea').value;
+            copyTextToClipboard(text, 'Teks status WhatsApp berhasil disalin! Silakan tempel di Status WA.');
+        }
+
+        function prepareWhatsappShareLink(event) {
+            const text = document.getElementById('wa-editable-textarea').value;
+            const linkEl = document.getElementById('btn-open-whatsapp-link');
+            linkEl.href = `https://wa.me/?text=${encodeURIComponent(text)}`;
+            copyTextToClipboard(text, 'Teks disalin & membuka WhatsApp...');
+        }
+
+        function copySummary() {
+            openWaPreviewModal();
+        }
+
+        function showToast(msg) {
+            const toast = document.getElementById('toast-msg');
+            toast.textContent = msg;
+            toast.classList.remove('hidden');
+            clearTimeout(window._toastTimer);
+            window._toastTimer = setTimeout(() => {
+                toast.classList.add('hidden');
+            }, 3200);
+        }
+
+        // =========================================================================
+        // 8. INISIALISASI HALAMAN
+        // =========================================================================
+        window.addEventListener('DOMContentLoaded', () => {
+            initFetus3D();
+            loadSavedGender();
+            loadFallbackControls();
+            updateAdminUI();
+            renderLiveStatus();
+            renderSelectedControl();
+            renderTimeline();
+            refreshFromSheet(false);
+        });
+    </script>
+</body>
+</html>
